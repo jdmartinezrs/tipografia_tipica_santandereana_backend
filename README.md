@@ -117,3 +117,6 @@ Hibernate está configurado para validar el esquema, no para crearlo ni actualiz
 - `ANALISIS_ARQUITECTURA.md`: revisión de fortalezas, riesgos y recomendaciones.
 
 En producción, configura credenciales y orígenes CORS mediante el entorno de despliegue, desactiva el registro detallado de SQL y habilita autenticación y autorización antes de exponer endpoints.
+
+$ mvn clean package
+java -jar ./target/demo-0.0.1-SNAPSHOT.jar

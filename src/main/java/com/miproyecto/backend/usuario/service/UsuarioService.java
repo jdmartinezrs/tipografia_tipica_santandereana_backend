@@ -79,8 +79,6 @@ public class UsuarioService {
         if (un || em) throw new ResponseStatusException(HttpStatus.CONFLICT, un ? "El username ya está registrado" : "El email ya está registrado");
     }
     private void validarTipoCliente(Usuario.Rol rol, Usuario.TipoCliente tipo, String apellidos) {
-        if (rol == Usuario.Rol.CLIENTE && tipo == null)
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El tipo de cliente es obligatorio para el rol CLIENTE");
         if (tipo == Usuario.TipoCliente.PERSONA && (apellidos == null || apellidos.isBlank()))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Los apellidos son obligatorios para una persona");
     }
