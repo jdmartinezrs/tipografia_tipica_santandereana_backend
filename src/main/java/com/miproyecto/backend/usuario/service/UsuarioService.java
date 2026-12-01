@@ -35,11 +35,16 @@ public class UsuarioService {
         String username = r.username().trim();
         String email = r.email().trim();
         Usuario.Rol rol = admin && r.rol() != null ? r.rol() : Usuario.Rol.CLIENTE;
+        // Los registros públicos son personas cliente salvo que un administrador
+        // indique explícitamente otro tipo. Esto satisface el esquema legado, que
+        // puede tener una restricción que exige tipo_cliente para CLIENTE.
+        Usuario.TipoCliente tipoCliente = rol == Usuario.Rol.CLIENTE && r.tipoCliente() == null
+                ? Usuario.TipoCliente.PERSONA : r.tipoCliente();
         validarUnicos(username, email, null);
-        validarTipoCliente(rol, r.tipoCliente(), r.apellidos());
+        validarTipoCliente(rol, tipoCliente, r.apellidos());
         Usuario u = new Usuario(); u.setNombre(r.nombre()); u.setApellidos(r.apellidos()); u.setUsername(r.username().trim());
         u.setEmail(email); u.setPasswordHash(passwordEncoder.encode(r.password()));
-        u.setRol(rol); u.setTipoCliente(r.tipoCliente());
+        u.setRol(rol); u.setTipoCliente(tipoCliente);
         u.setCiudad(ciudad(r.ciudadId())); u.setTelefono(r.telefono()); return toResponse(repository.save(u));
     }
     @Transactional public UsuarioResponse actualizar(Long id, UsuarioUpdateRequest r) {
