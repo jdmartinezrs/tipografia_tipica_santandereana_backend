@@ -61,6 +61,7 @@ public class SecurityConfig {
             .exceptionHandling(e -> e.authenticationEntryPoint(entry).accessDeniedHandler(denied))
             .authorizeHttpRequests(a -> a
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                .requestMatchers("/api/auth/logout-all").authenticated()
                 .requestMatchers("/api/auth/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/tipografias", "/api/tipografias/**", "/api/artistas", "/api/artistas/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/usuarios").permitAll()

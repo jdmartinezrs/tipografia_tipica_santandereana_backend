@@ -44,8 +44,12 @@ public class AuthService {
         } catch (LockedException | DisabledException ex) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "La cuenta está bloqueada o inactiva");
         } catch (AuthenticationException ex) {
-            usuarioRepository.findByUsernameIgnoreCase(username).ifPresent(this::registrarFallo);
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Credenciales inválidas");
+            Usuario usuario = usuarioRepository.findByUsernameIgnoreCase(username).orElse(null);
+            if (usuario == null) {
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Usuario no encontrado");
+            }
+            registrarFallo(usuario);
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Contraseña incorrecta");
         }
         Usuario usuario = usuarioRepository.findByUsernameIgnoreCase(username)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Credenciales inválidas"));
