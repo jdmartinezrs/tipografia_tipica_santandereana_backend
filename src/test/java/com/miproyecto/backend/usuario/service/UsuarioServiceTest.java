@@ -40,8 +40,8 @@ class UsuarioServiceTest {
         assertFalse(response.toString().contains("bcrypt-hash"));
     }
 
-    @Test void creaClienteSinTipoCliente() {
-        UsuarioCreateRequest request = new UsuarioCreateRequest("Ana", null, "ana", "ana@example.com",
+    @Test void creaClienteSinTipoClienteUsaPersonaCuandoTieneApellidos() {
+        UsuarioCreateRequest request = new UsuarioCreateRequest("Ana", "Pérez", "ana", "ana@example.com",
                 "clave1234", null, null, null, null);
         when(repository.existsByUsernameIgnoreCase("ana")).thenReturn(false);
         when(repository.existsByEmailIgnoreCase("ana@example.com")).thenReturn(false);
@@ -49,8 +49,8 @@ class UsuarioServiceTest {
         when(repository.save(any())).thenAnswer(invocation -> { Usuario u = invocation.getArgument(0); u.setUsuarioId(10L); return u; });
         var response = service.crear(request);
         assertEquals(Usuario.Rol.CLIENTE, response.rol());
-        assertNull(response.tipoCliente());
-        assertNull(response.apellidos());
+        assertEquals(Usuario.TipoCliente.PERSONA, response.tipoCliente());
+        assertEquals("Pérez", response.apellidos());
     }
 
     @Test void usernameDuplicadoResponde409() {
