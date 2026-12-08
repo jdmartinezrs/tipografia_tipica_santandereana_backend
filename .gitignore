@@ -33,7 +33,7 @@ build/
 .vscode/
 
 # Configuración local con secretos
-application-local.properties
+application-local.*
 application-secret.properties
 .env
 .env.*

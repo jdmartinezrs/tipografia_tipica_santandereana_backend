@@ -32,6 +32,28 @@ export SPRING_DATASOURCE_PASSWORD='tu_clave_local'
 
 Las variables `SPRING_DATASOURCE_*` son propiedades estándar de Spring Boot y permiten configurar la conexión por entorno. `application-example.properties` también documenta el uso de `DB_PASSWORD`. No incluyas contraseñas reales en commits ni en documentación.
 
+## Configuración local
+
+El backend usa Supabase Storage (bucket privado `fuentes-tipograficas` para fuentes completas y bucket público `fuentes-previews` para previews). La clave secreta se lee exclusivamente desde la variable de entorno `SUPABASE_SECRET_KEY`; nunca se guarda en el repositorio.
+
+Define la variable en la misma terminal antes de arrancar la aplicación. Usa tu Secret key real (formato `sb_secret_...`); el placeholder `sb_secret_xxx` solo es un ejemplo:
+
+PowerShell:
+
+```powershell
+$env:SUPABASE_SECRET_KEY="sb_secret_xxx"
+.\mvnw.cmd spring-boot:run
+```
+
+Linux o macOS:
+
+```bash
+export SUPABASE_SECRET_KEY=sb_secret_xxx
+./mvnw spring-boot:run
+```
+
+Si `SUPABASE_SECRET_KEY` no está definida, la aplicación falla al arrancar con un error de validación que indica la propiedad faltante. No agregues la publishable key ni claves reales a archivos versionados; `.gitignore` ya excluye `.env`, `application-local.*` y `application-secret.properties`.
+
 ## Arquitectura
 
 El backend es un monolito organizado por dominio. El módulo de tipografías implementa el flujo completo HTTP → DTO y validación → servicio transaccional → repositorios JPA. El módulo de artistas sigue esa separación para su CRUD. Otros dominios tienen actualmente entidades y algunos repositorios, y se completarán según los casos de uso requeridos.
