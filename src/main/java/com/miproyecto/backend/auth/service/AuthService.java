@@ -32,7 +32,7 @@ public class AuthService {
     @Value("${app.jwt.access-token-minutes:15}") private long accessMinutes;
     @Value("${app.jwt.refresh-token-days:7}") private long refreshDays;
     @Value("${app.auth.max-failed-attempts:5}") private int maxAttempts;
-    @Value("${app.auth.lock-minutes:15}") private long lockMinutes;
+    @Value("${app.auth.lock-minutes:1}") private long lockMinutes;
     public AuthService(AuthenticationManager authenticationManager, UsuarioRepository usuarioRepository,
             RefreshTokenRepository refreshRepository, JwtEncoder jwtEncoder) {
         this.authenticationManager = authenticationManager; this.usuarioRepository = usuarioRepository;
@@ -41,12 +41,14 @@ public class AuthService {
     @Transactional(noRollbackFor = ResponseStatusException.class) public TokenResponse login(String username, String password) {
         try {
             authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(username, password));
-        } catch (LockedException | DisabledException ex) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "La cuenta está bloqueada o inactiva");
+        } catch (LockedException ex) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "La cuenta está bloqueada temporalmente por intentos fallidos. Intenta de nuevo en un minuto.");
+        } catch (DisabledException ex) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "La cuenta está inactiva");
         } catch (AuthenticationException ex) {
             Usuario usuario = usuarioRepository.findByUsernameIgnoreCase(username).orElse(null);
             if (usuario == null) {
-                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Usuario no encontrado");
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Usuario y contraseña incorrectos");
             }
             registrarFallo(usuario);
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Contraseña incorrecta");
