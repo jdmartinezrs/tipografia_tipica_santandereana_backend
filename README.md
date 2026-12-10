@@ -10,27 +10,27 @@ Backend REST para el catálogo de tipografías, desarrollado con Java, Spring Bo
 
 ## Ejecutar localmente
 
-La configuración de ejemplo apunta a PostgreSQL en `localhost:5433`, base `tipografia_tipica_santander`, usuario `juan_admin`, y valida que las tablas ya existan (`spring.jpa.hibernate.ddl-auto=validate`). Ajusta la conexión según tu entorno. La aplicación escucha en el puerto 8080.
+La configuración activa de `src/main/resources/application.properties` conecta con PostgreSQL en `localhost:5432`, base `tipografia_tipica_santander`, usuario `juan_admin`, y valida que las tablas ya existan (`spring.jpa.hibernate.ddl-auto=validate`). La contraseña se lee de `DB_PASSWORD`; la aplicación escucha en el puerto 8080. Para el arranque completo, incluidos JWT, Supabase y Python, consulta la sección `Arrancar el backend en PowerShell`.
 
 En PowerShell, desde la carpeta del proyecto:
 
 ```powershell
-$env:SPRING_DATASOURCE_URL = "jdbc:postgresql://localhost:5433/tipografia_tipica_santander"
-$env:SPRING_DATASOURCE_USERNAME = "juan_admin"
-$env:SPRING_DATASOURCE_PASSWORD = "tu_clave_local"
+$env:DB_PASSWORD = Read-Host "Contraseña de PostgreSQL para juan_admin"
+$env:JWT_SECRET = Read-Host "JWT_SECRET nuevo (mínimo 32 bytes)"
+$env:SUPABASE_SECRET_KEY = Read-Host "Secret key de Supabase"
 .\mvnw.cmd spring-boot:run
 ```
 
 En Linux o macOS:
 
 ```bash
-export SPRING_DATASOURCE_URL='jdbc:postgresql://localhost:5433/tipografia_tipica_santander'
-export SPRING_DATASOURCE_USERNAME='juan_admin'
-export SPRING_DATASOURCE_PASSWORD='tu_clave_local'
+export DB_PASSWORD='contraseña_local'
+export JWT_SECRET='secreto_local_de_al_menos_32_bytes'
+export SUPABASE_SECRET_KEY='secret_key_de_supabase'
 ./mvnw spring-boot:run
 ```
 
-Las variables `SPRING_DATASOURCE_*` son propiedades estándar de Spring Boot y permiten configurar la conexión por entorno. `application-example.properties` también documenta el uso de `DB_PASSWORD`. No incluyas contraseñas reales en commits ni en documentación.
+No incluyas credenciales reales en commits ni en documentación. `application-example.properties` documenta la configuración por variables de entorno.
 
 ## Configuración local
 
@@ -52,7 +52,7 @@ export SUPABASE_SECRET_KEY=sb_secret_xxx
 ./mvnw spring-boot:run
 ```
 
-Si `SUPABASE_SECRET_KEY` no está definida, la aplicación falla al arrancar con un error de validación que indica la propiedad faltante. No agregues la publishable key ni claves reales a archivos versionados; `.gitignore` ya excluye `.env`, `application-local.*` y `application-secret.properties`.
+Si `SUPABASE_SECRET_KEY` no está definida, la aplicación falla al arrancar con un error de validación que indica la propiedad faltante. No agregues la publishable key ni claves reales a archivos versionados; `.gitignore` ya excluye `.env`, `application-local.properties` y `application-secret.properties`.
 
 ## Arquitectura
 
@@ -126,6 +126,70 @@ Cuerpo de ejemplo para `POST` y `PUT`:
 ```
 
 `nombre` y `pais` son obligatorios. `estado` acepta `ACTIVO` o `INACTIVO` y, si se omite, se usa `ACTIVO`. No se puede eliminar un artista que tenga tipografías asociadas (409). Los IDs inexistentes responden 404.
+
+## Conversión de previews
+
+Instala Python desde [python.org](https://www.python.org/downloads/), no la versión de Microsoft Store: Java debe poder iniciar el ejecutable como un proceso hijo. Instala `fonttools` y `brotli` usando ese mismo `python.exe`:
+
+```powershell
+& "C:\Users\TU_USUARIO\AppData\Local\Programs\Python\Python311\python.exe" -m pip install fonttools brotli
+```
+
+Copia `src/main/resources/application-local.properties.example` como `src/main/resources/application-local.properties` y ajusta la ruta de `font.converter.python` al `python.exe` instalado. El archivo local está ignorado por Git; el `.example` permanece versionado. `FONT_CONVERTER_PYTHON` y la propiedad Java `-Dfont.converter.python` también permiten seleccionar el ejecutable.
+
+Arranca con el perfil local:
+
+```powershell
+.\mvnw.cmd -Dspring-boot.run.profiles=local spring-boot:run
+```
+
+Al iniciar, la aplicación comprueba `fontTools`. Si no está disponible, registra un aviso y continúa sin generar previews.
+
+## Arrancar el backend en PowerShell
+
+Requisitos: JDK 21 o compatible, PostgreSQL con el esquema ya creado y Python instalado desde [python.org](https://www.python.org/downloads/) para generar previews. No uses el alias de Microsoft Store como ruta de `FONT_CONVERTER_PYTHON`. Instala `fonttools` y `brotli` con el mismo intérprete que configurará la aplicación:
+
+```powershell
+$pythonPath = "C:/Users/TU_USUARIO/AppData/Local/Programs/Python/Python311/python.exe"
+& $pythonPath -m pip install fonttools brotli
+& $pythonPath --version
+```
+
+Desde la carpeta del proyecto, define las credenciales localmente en la sesión actual. `JWT_SECRET` debe tener al menos 32 bytes; no pegues secretos reales en el README ni en el chat:
+
+```powershell
+$env:DB_PASSWORD = Read-Host "Contraseña de PostgreSQL para juan_admin"
+$env:JWT_SECRET = Read-Host "JWT_SECRET nuevo (mínimo 32 bytes)"
+$env:SUPABASE_SECRET_KEY = Read-Host "Secret key de Supabase"
+$env:FONT_CONVERTER_PYTHON = $pythonPath
+```
+
+`FONT_CONVERTER_PYTHON` es opcional. Si no la defines, el conversor usa `python` desde `PATH`. Una propiedad `-Dfont.converter.python` o un valor configurado en `application-local.properties` tiene prioridad sobre la variable de entorno. Para comprobar la configuración antes de iniciar:
+
+```powershell
+if ($env:FONT_CONVERTER_PYTHON) {
+    & $env:FONT_CONVERTER_PYTHON -m fontTools.subset --help
+} else {
+    python -m fontTools.subset --help
+}
+```
+
+Arranca el backend:
+
+```powershell
+.\mvnw spring-boot:run
+```
+
+Las variables `$env:...` solo duran mientras esa ventana de PowerShell siga abierta; vuelve a definirlas en una terminal nueva. La aplicación debe mostrar `Started BackendApplication` y Tomcat escuchando en el puerto 8080. Si Python/fontTools no se pueden ejecutar, se registra un `WARN` y el backend arranca sin previews.
+
+Como alternativa, copia `src/main/resources/application-local.properties.example` a `src/main/resources/application-local.properties`, edita ahí la ruta de Python y arranca con el perfil local:
+
+```powershell
+Copy-Item src/main/resources/application-local.properties.example src/main/resources/application-local.properties
+.\mvnw "-Dspring-boot.run.profiles=local" spring-boot:run
+```
+
+El archivo `application-local.properties` está excluido de Git; el `.example` se versiona.
 
 ## Persistencia
 
