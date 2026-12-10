@@ -13,4 +13,7 @@ public interface VarianteRepository extends JpaRepository<Variante, Long> {
 
     Optional<Variante> findByTipografia_TipografiaIdAndPeso_PesoIdAndEstilo(
             Long tipografiaId, Long pesoId, Estilo estilo);
+
+    boolean existsByTipografia_TipografiaIdAndPeso_NombreIgnoreCaseAndEstiloAndPreviewUrlIsNotNull(
+            Long tipografiaId, String pesoNombre, Estilo estilo);
 }

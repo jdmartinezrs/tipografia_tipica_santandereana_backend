@@ -53,6 +53,11 @@ public class FontUploadPersistenceService {
                         tipografiaId, peso, estilo, formato);
     }
 
+    public boolean previewAlreadyExists(Long tipografiaId, String peso, Estilo estilo) {
+        return varianteRepository.existsByTipografia_TipografiaIdAndPeso_NombreIgnoreCaseAndEstiloAndPreviewUrlIsNotNull(
+                tipografiaId, peso, estilo);
+    }
+
     public PersistedFile persist(Long tipografiaId, String pesoNombre, Estilo estilo, FontFile.Formato formato,
             String storageKey, String checksum, BigDecimal sizeKb, BigDecimal defaultPrice,
             BigDecimal overridePrice, String previewUrl) {

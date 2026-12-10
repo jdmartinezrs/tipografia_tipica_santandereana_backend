@@ -9,7 +9,9 @@ public record FontUploadResult(
         String peso,
         Estilo estilo,
         FontFile.Formato formato,
-        String motivo) {
+        String motivo,
+        String aviso,
+        boolean tienePreview) {
 
     public enum Estado { CREADO, ACTUALIZADO, RECHAZADO }
 }

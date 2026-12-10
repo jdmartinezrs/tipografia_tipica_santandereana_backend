@@ -29,15 +29,17 @@ public class FontUploadService {
     private final FontStorage storage;
     private final SupabaseProperties supabase;
     private final ObjectMapper objectMapper;
+    private final WoffConverter converter;
     private final FontFileNameParser nameParser = new FontFileNameParser();
     private final FontFileValidator validator = new FontFileValidator();
 
     public FontUploadService(FontUploadPersistenceService persistence, FontStorage storage,
-            SupabaseProperties supabase, ObjectMapper objectMapper) {
+            SupabaseProperties supabase, ObjectMapper objectMapper, WoffConverter converter) {
         this.persistence = persistence;
         this.storage = storage;
         this.supabase = supabase;
         this.objectMapper = objectMapper;
+        this.converter = converter;
     }
 
     public List<FontUploadResult> upload(Long tipografiaId, List<MultipartFile> files,
@@ -69,7 +71,9 @@ public class FontUploadService {
         Estilo estilo = null;
         FontFile.Formato formato = null;
         List<StoredObject> attemptedUploads = new ArrayList<>();
-        boolean existingFontFile = false;
+        boolean originalAlreadyExists = false;
+        boolean previewAlreadyExists = false;
+        String aviso = null;
         try {
             if (file == null) throw new IllegalArgumentException("Archivo vacío");
             if (file.getSize() > FontFileValidator.MAX_FILE_SIZE_BYTES) {
@@ -83,31 +87,50 @@ public class FontUploadService {
             estilo = parsed.estilo();
             String fontKey = "fonts/" + slug + "/" + storagePart(weight) + "-" + storagePart(estilo.name())
                     + "." + formato.name().toLowerCase(Locale.ROOT);
-            existingFontFile = persistence.fileAlreadyExists(tipografiaId, weight, estilo, formato);
+            originalAlreadyExists = persistence.fileAlreadyExists(tipografiaId, weight, estilo, formato);
+            previewAlreadyExists = persistence.previewAlreadyExists(tipografiaId, weight, estilo);
             BigDecimal override = overrides.get(filename);
             String previewKey = null;
             String previewUrl = null;
+            byte[] previewData = null;
             if (formato == FontFile.Formato.WOFF2) {
                 previewKey = "previews/" + slug + "/" + storagePart(weight) + "-"
                         + storagePart(estilo.name()) + ".woff2";
+                previewData = data;
+            } else if (formato == FontFile.Formato.TTF || formato == FontFile.Formato.OTF) {
+                previewKey = "previews/" + slug + "/" + storagePart(weight) + "-"
+                        + storagePart(estilo.name()) + ".woff2";
+                try {
+                    previewData = converter.toPreviewWoff2(data, formato.name());
+                } catch (RuntimeException conversionFailure) {
+                    aviso = "Archivo guardado sin vista previa: " + shortReason(conversionFailure);
+                    previewKey = null;
+                }
+            }
+            if (previewKey != null && previewData != null) {
                 previewUrl = storage.publicUrl(supabase.getBucketPreview(), previewKey);
             }
 
-            attemptedUploads.add(new StoredObject(supabase.getBucketPrivate(), fontKey));
+            if (!originalAlreadyExists) {
+                attemptedUploads.add(new StoredObject(supabase.getBucketPrivate(), fontKey));
+            }
             storage.save(supabase.getBucketPrivate(), fontKey, data, valid.contentType());
-            if (previewKey != null) {
-                attemptedUploads.add(new StoredObject(supabase.getBucketPreview(), previewKey));
-                storage.save(supabase.getBucketPreview(), previewKey, data, "font/woff2");
+            if (previewKey != null && previewData != null) {
+                if (!previewAlreadyExists) {
+                    attemptedUploads.add(new StoredObject(supabase.getBucketPreview(), previewKey));
+                }
+                storage.save(supabase.getBucketPreview(), previewKey, previewData, "font/woff2");
             }
 
             FontUploadPersistenceService.PersistedFile persisted = persistence.persist(tipografiaId, weight, estilo,
                     formato, fontKey, sha256(data), sizeKb(data.length), defaultPrice, override, previewUrl);
-            return new FontUploadResult(filename, persisted.estado(), weight, estilo, formato, null);
+            return new FontUploadResult(filename, persisted.estado(), weight, estilo, formato, null, aviso,
+                    previewUrl != null);
         } catch (IllegalArgumentException ex) {
-            compensate(attemptedUploads, existingFontFile);
+            compensate(attemptedUploads);
             return rejected(filename, weight, estilo, formato, ex.getMessage());
         } catch (RuntimeException ex) {
-            compensate(attemptedUploads, existingFontFile);
+            compensate(attemptedUploads);
             return rejected(filename, weight, estilo, formato, "No se pudo guardar el archivo");
         }
     }
@@ -120,8 +143,7 @@ public class FontUploadService {
         }
     }
 
-    private void compensate(List<StoredObject> objects, boolean existingFontFile) {
-        if (existingFontFile) return;
+    private void compensate(List<StoredObject> objects) {
         for (StoredObject object : objects) {
             try {
                 storage.delete(object.bucket(), object.key());
@@ -177,7 +199,14 @@ public class FontUploadService {
     private FontUploadResult rejected(String filename, String weight, Estilo estilo,
             FontFile.Formato formato, String reason) {
         return new FontUploadResult(filename, FontUploadResult.Estado.RECHAZADO,
-                weight, estilo, formato, reason == null ? "Archivo rechazado" : reason);
+                weight, estilo, formato, reason == null ? "Archivo rechazado" : reason, null, false);
+    }
+
+    private String shortReason(RuntimeException failure) {
+        String reason = failure.getMessage();
+        if (reason == null || reason.isBlank()) return "falló la conversión";
+        reason = reason.replaceAll("[\\r\\n]+", " ").trim();
+        return reason.length() > 120 ? reason.substring(0, 120) : reason;
     }
 
     private record StoredObject(String bucket, String key) {}
