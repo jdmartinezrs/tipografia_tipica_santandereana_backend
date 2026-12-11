@@ -64,7 +64,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/auth/logout-all").authenticated()
                 .requestMatchers("/api/auth/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/tipografias", "/api/tipografias/**", "/api/artistas", "/api/artistas/**").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/admin/tipografias/**").hasRole("ADMIN")
+                .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.POST, "/api/usuarios").permitAll()
                 .requestMatchers("/api/usuarios/me", "/api/usuarios/me/**").authenticated()
                 .requestMatchers("/api/usuarios/**").hasRole("ADMIN")
@@ -77,7 +77,7 @@ public class SecurityConfig {
     }
     @Bean public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration c = new CorsConfiguration(); c.setAllowedOrigins(java.util.List.of("http://localhost:4200"));
-        c.setAllowedMethods(java.util.List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        c.setAllowedMethods(java.util.List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         c.setAllowedHeaders(java.util.List.of("Authorization", "Content-Type")); c.setExposedHeaders(java.util.List.of("Authorization"));
         UrlBasedCorsConfigurationSource s = new UrlBasedCorsConfigurationSource(); s.registerCorsConfiguration("/**", c); return s;
     }

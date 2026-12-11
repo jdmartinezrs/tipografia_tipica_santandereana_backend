@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.EntityGraph;
 
 public interface TipografiaRepository extends JpaRepository<Tipografia, Long> {
     boolean existsByArtista_ArtistaId(Long artistaId);
+    boolean existsBySlug(String slug);
 
     @Override
     @EntityGraph(attributePaths = {"categoria", "artista"})

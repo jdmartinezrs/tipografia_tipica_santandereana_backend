@@ -1,7 +1,6 @@
 package com.miproyecto.backend.config;
 
 import jakarta.servlet.http.HttpServletRequest;
-import java.time.Instant;
 import java.util.Map;
 import java.util.stream.Collectors;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -9,6 +8,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.server.ResponseStatusException;
@@ -26,12 +26,15 @@ public class GlobalExceptionHandler {
                 .distinct().collect(Collectors.joining("; "));
         return body(HttpStatus.BAD_REQUEST, message.isBlank() ? "Solicitud inválida" : message, request);
     }
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<Map<String, Object>> unreadable(HttpMessageNotReadableException ex, HttpServletRequest request) {
+        return body(HttpStatus.BAD_REQUEST, "El cuerpo JSON no es válido", request);
+    }
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Map<String, Object>> integrity(DataIntegrityViolationException ex, HttpServletRequest request) {
         return body(HttpStatus.CONFLICT, "El registro entra en conflicto con datos existentes", request);
     }
     private ResponseEntity<Map<String, Object>> body(HttpStatus status, String message, HttpServletRequest request) {
-        return ResponseEntity.status(status).body(Map.of("timestamp", Instant.now().toString(), "status", status.value(),
-                "error", status.getReasonPhrase(), "message", message, "path", request.getRequestURI()));
+        return ResponseEntity.status(status).body(Map.of("status", status.value(), "mensaje", message));
     }
 }

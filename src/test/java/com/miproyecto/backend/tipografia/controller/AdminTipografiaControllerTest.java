@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.miproyecto.backend.tipografia.service.FontUploadService;
+import com.miproyecto.backend.tipografia.service.TipografiaAdminService;
 import java.math.BigDecimal;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -15,7 +16,8 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 class AdminTipografiaControllerTest {
     private final FontUploadService service = org.mockito.Mockito.mock(FontUploadService.class);
-    private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new AdminTipografiaController(service)).build();
+    private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new AdminTipografiaController(service,
+            org.mockito.Mockito.mock(TipografiaAdminService.class))).build();
 
     @Test
     void bindsTextFieldsAsFormParametersAndFilesAsParts() throws Exception {
