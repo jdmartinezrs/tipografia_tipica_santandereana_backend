@@ -5,6 +5,8 @@ import com.miproyecto.backend.tipografia.dto.TipografiaAdminCreateRequest;
 import com.miproyecto.backend.tipografia.dto.TipografiaAdminCreateResponse;
 import com.miproyecto.backend.tipografia.dto.TipografiaEstadoRequest;
 import com.miproyecto.backend.tipografia.dto.TipografiaEstadoResponse;
+import com.miproyecto.backend.tipografia.dto.TipografiaAdminListadoResponse;
+import com.miproyecto.backend.tipografia.dto.TipografiaAdminDetalleResponse;
 import com.miproyecto.backend.tipografia.service.FontUploadService;
 import com.miproyecto.backend.tipografia.service.TipografiaAdminService;
 import java.math.BigDecimal;
@@ -15,6 +17,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -33,6 +37,17 @@ public class AdminTipografiaController {
     public AdminTipografiaController(FontUploadService fontUploadService, TipografiaAdminService tipografiaAdminService) {
         this.fontUploadService = fontUploadService;
         this.tipografiaAdminService = tipografiaAdminService;
+    }
+
+    @GetMapping
+    public TipografiaAdminListadoResponse listar(@RequestParam(required = false) String q,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "10") int size) {
+        return tipografiaAdminService.listar(q, page, size);
+    }
+
+    @GetMapping("/{id}")
+    public TipografiaAdminDetalleResponse detalle(@PathVariable Long id) {
+        return tipografiaAdminService.detalle(id);
     }
 
     @PostMapping

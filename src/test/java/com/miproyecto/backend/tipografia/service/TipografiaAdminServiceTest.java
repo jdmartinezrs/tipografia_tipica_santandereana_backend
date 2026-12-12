@@ -13,12 +13,18 @@ import com.miproyecto.backend.artista.repository.ArtistaRepository;
 import com.miproyecto.backend.categoria.model.Categoria;
 import com.miproyecto.backend.categoria.repository.CategoriaRepository;
 import com.miproyecto.backend.tipografia.dto.TipografiaAdminCreateRequest;
+import com.miproyecto.backend.tipografia.dto.TipografiaAdminListadoResponse;
 import com.miproyecto.backend.tipografia.model.FontFile;
 import com.miproyecto.backend.tipografia.model.Tipografia;
+import com.miproyecto.backend.tipografia.model.Variante;
+import com.miproyecto.backend.tipografia.model.Estilo;
+import com.miproyecto.backend.peso.model.Peso;
 import com.miproyecto.backend.tipografia.repository.FontFileRepository;
 import com.miproyecto.backend.tipografia.repository.TipografiaRepository;
 import com.miproyecto.backend.tipografia.repository.VarianteRepository;
 import java.util.Optional;
+import java.util.List;
+import org.springframework.data.domain.PageImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -141,6 +147,95 @@ class TipografiaAdminServiceTest {
 
         assertEquals(Tipografia.Estado.OCULTA, result.estado());
         verify(files, never()).existsByVariante_Tipografia_TipografiaIdAndEstado(any(), any());
+    }
+
+    @Test void listingNormalizesSearchEscapesWildcardsAndCapsPageSize() {
+        when(tipografias.buscarAdmin(org.mockito.ArgumentMatchers.eq("roboto\\_\\%"), any()))
+                .thenReturn(new PageImpl<>(List.of(), org.springframework.data.domain.PageRequest.of(0, 50), 0));
+        var result = service.listar("  Róboto_%  ", 0, 80);
+        assertEquals(50, result.size());
+        verify(tipografias).buscarAdmin(org.mockito.ArgumentMatchers.eq("roboto\\_\\%"), any());
+    }
+
+    @Test void listingBlankSearchUsesNoFilter() {
+        when(tipografias.buscarAdmin(org.mockito.ArgumentMatchers.isNull(), any()))
+                .thenReturn(new PageImpl<>(List.of(), org.springframework.data.domain.PageRequest.of(0, 10), 0));
+        assertEquals(0, service.listar("   ", 0, 10).totalElements());
+        verify(tipografias).buscarAdmin(org.mockito.ArgumentMatchers.isNull(), any());
+    }
+
+    @Test void listingReturnsBothTypographyStatesAndPaginationMetadata() {
+        var hidden = new com.miproyecto.backend.tipografia.repository.TipografiaRepository.AdminListado() {
+            public Long getId() { return 1L; }
+            public String getNombre() { return "Familia Ágil"; }
+            public String getSlug() { return "familia-agil"; }
+            public String getArtista() { return "Artista"; }
+            public String getCategoria() { return "Sans"; }
+            public Tipografia.Estado getEstado() { return Tipografia.Estado.OCULTA; }
+            public Long getTotalVariantes() { return 2L; }
+        };
+        var published = new com.miproyecto.backend.tipografia.repository.TipografiaRepository.AdminListado() {
+            public Long getId() { return 2L; }
+            public String getNombre() { return "Otra Familia"; }
+            public String getSlug() { return "otra-familia"; }
+            public String getArtista() { return "Artista"; }
+            public String getCategoria() { return "Serif"; }
+            public Tipografia.Estado getEstado() { return Tipografia.Estado.PUBLICADA; }
+            public Long getTotalVariantes() { return 1L; }
+        };
+        when(tipografias.buscarAdmin(org.mockito.ArgumentMatchers.eq("agil"), any()))
+                .thenReturn(new PageImpl<>(List.of(hidden, published), org.springframework.data.domain.PageRequest.of(1, 2), 4));
+        var result = service.listar(" ÁGIL ", 1, 2);
+        assertEquals(1, result.page());
+        assertEquals(2, result.size());
+        assertEquals(4, result.totalElements());
+        assertEquals(2, result.totalPages());
+        assertEquals(List.of(Tipografia.Estado.OCULTA, Tipografia.Estado.PUBLICADA),
+                result.items().stream().map(TipografiaAdminListadoResponse.Item::estado).toList());
+    }
+
+    @Test void listingNoResultsReturnsEmptyPage() {
+        when(tipografias.buscarAdmin(org.mockito.ArgumentMatchers.eq("sin coincidencia"), any()))
+                .thenReturn(new PageImpl<>(List.of(), org.springframework.data.domain.PageRequest.of(0, 10), 0));
+        assertEquals(0, service.listar("sin coincidencia", 0, 10).items().size());
+    }
+
+    @Test void detailReturnsNotFoundWhenTypographyDoesNotExist() {
+        when(tipografias.findById(99L)).thenReturn(Optional.empty());
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> service.detalle(99L));
+        assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
+    }
+
+    @Test void detailMapsMultipleVariantsWithoutExposingStorageInformation() {
+        Tipografia font = tipografia();
+        font.setArtista(artista);
+        font.setCategoria(categoria);
+        font.setDescripcion("Descripción");
+        Peso regular = new Peso("Regular");
+        regular.setGrosor((short) 400);
+        Peso bold = new Peso("Bold");
+        bold.setGrosor((short) 700);
+        Variante first = new Variante();
+        first.setVarianteId(11L);
+        first.setTipografia(font);
+        first.setPeso(regular);
+        first.setEstilo(Estilo.NORMAL);
+        first.setPreviewUrl("preview");
+        Variante second = new Variante();
+        second.setVarianteId(12L);
+        second.setTipografia(font);
+        second.setPeso(bold);
+        second.setEstilo(Estilo.ITALICA);
+        when(tipografias.findById(3L)).thenReturn(Optional.of(font));
+        when(variantes.findAdminDetailByTipografiaId(3L)).thenReturn(List.of(first, second));
+
+        var result = service.detalle(3L);
+
+        assertEquals(2, result.variantes().size());
+        assertEquals("Regular", result.variantes().get(0).peso());
+        assertEquals((short) 700, result.variantes().get(1).grosor());
+        assertEquals(true, result.variantes().get(0).tienePreview());
+        assertEquals(List.of(), result.variantes().get(1).formatos());
     }
 
     private Tipografia tipografia() {

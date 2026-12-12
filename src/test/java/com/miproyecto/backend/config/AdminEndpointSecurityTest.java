@@ -36,6 +36,8 @@ class AdminEndpointSecurityTest {
         return List.of(
                 () -> get("/api/admin/artistas"),
                 () -> get("/api/admin/categorias"),
+                () -> get("/api/admin/tipografias"),
+                () -> get("/api/admin/tipografias/1"),
                 () -> post("/api/admin/tipografias").contentType("application/json")
                         .content("{\"nombre\":\"Roboto\",\"artistaId\":1,\"categoriaId\":2}"),
                 () -> patch("/api/admin/tipografias/1/estado").contentType("application/json")
@@ -64,7 +66,7 @@ class AdminEndpointSecurityTest {
     @Test void adminCanReachEveryAdminEndpoint() throws Exception {
         int index = 0;
         for (Supplier<MockHttpServletRequestBuilder> request : adminRequests()) {
-            int expected = index++ == 2 ? 201 : 200;
+            int expected = index++ == 4 ? 201 : 200;
             mvc.perform(request.get().with(jwt().authorities(List.of(new SimpleGrantedAuthority("ROLE_ADMIN")))))
                     .andExpect(status().is(expected));
         }
