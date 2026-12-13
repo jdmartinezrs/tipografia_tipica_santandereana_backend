@@ -106,6 +106,7 @@ public class Tipografia {
     public Integer getVersion() { return version; }
     public OffsetDateTime getFechaCreacion() { return fechaCreacion; }
     public OffsetDateTime getFechaActualizacion() { return fechaActualizacion; }
+    public void setFechaActualizacion(OffsetDateTime fechaActualizacion) { this.fechaActualizacion = fechaActualizacion; }
     public Peso getPeso() { return peso; }
     public void setPeso(Peso peso) { this.peso = peso; }
 }
