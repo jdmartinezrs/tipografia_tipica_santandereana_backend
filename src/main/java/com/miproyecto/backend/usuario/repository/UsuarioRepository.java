@@ -13,6 +13,7 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     boolean existsByUsernameIgnoreCaseAndUsuarioIdNot(String username, Long usuarioId);
     boolean existsByEmailIgnoreCaseAndUsuarioIdNot(String email, Long usuarioId);
     Optional<Usuario> findByUsernameIgnoreCase(String username);
+    Optional<Usuario> findByEmailIgnoreCase(String email);
 
     @EntityGraph(attributePaths = "ciudad")
     Optional<Usuario> findWithCiudadByUsuarioId(Long usuarioId);
