@@ -18,6 +18,8 @@ public class Usuario {
     @Enumerated(EnumType.STRING) @Column(name = "tipo_cliente", length = 10) private TipoCliente tipoCliente;
     @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "ciudad_id") private Ciudad ciudad;
     @Column(name = "telefono", length = 20) private String telefono;
+    /** RF-05 · Ruta de la foto en el bucket de avatares; null = sin foto. */
+    @Column(name = "foto_key", length = 255) private String fotoKey;
     @Enumerated(EnumType.STRING) @Column(name = "estado", nullable = false, length = 10) private Estado estado = Estado.ACTIVO;
     @Column(name = "intentos_fallidos", nullable = false) private Short intentosFallidos = 0;
     @Column(name = "bloqueado_hasta") private OffsetDateTime bloqueadoHasta;
@@ -54,4 +56,6 @@ public class Usuario {
     public void setBloqueadoHasta(OffsetDateTime v) { bloqueadoHasta = v; }
     public OffsetDateTime getFechaRegistro() { return fechaRegistro; }
     public void setFechaRegistro(OffsetDateTime v) { fechaRegistro = v; }
+    public String getFotoKey() { return fotoKey; }
+    public void setFotoKey(String fotoKey) { this.fotoKey = fotoKey; }
 }

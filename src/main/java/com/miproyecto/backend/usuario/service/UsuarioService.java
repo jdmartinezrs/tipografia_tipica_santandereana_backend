@@ -5,6 +5,7 @@ import com.miproyecto.backend.ciudad.repository.CiudadRepository;
 import com.miproyecto.backend.notificacion.EmailService;
 import com.miproyecto.backend.ubicacion.service.UbicacionService;
 import com.miproyecto.backend.usuario.dto.*;
+import com.miproyecto.backend.usuario.foto.AvatarStorage;
 import com.miproyecto.backend.usuario.model.Usuario;
 import com.miproyecto.backend.usuario.repository.UsuarioRepository;
 import java.time.OffsetDateTime;
@@ -27,19 +28,20 @@ public class UsuarioService {
     private final PasswordEncoder passwordEncoder;
     private final UbicacionService ubicacionService;
     private final EmailService emailService;
+    private final AvatarStorage avatares;
     public static final String MENSAJE_CORREO_EN_USO = "El correo ya está registrado por otro usuario.";
     public static final String MENSAJE_PASSWORD_REQUERIDA = "Para cambiar el correo ingresa tu contraseña actual.";
     public static final String MENSAJE_UBICACION_REQUERIDA = "Selecciona tu país, departamento y ciudad.";
     public static final String MENSAJE_PASSWORD_INVALIDA = "La contraseña actual no es válida.";
     public UsuarioService(UsuarioRepository repository, CiudadRepository ciudadRepository, PasswordEncoder passwordEncoder,
-            UbicacionService ubicacionService, EmailService emailService) {
+            UbicacionService ubicacionService, EmailService emailService, AvatarStorage avatares) {
         this.repository = repository; this.ciudadRepository = ciudadRepository; this.passwordEncoder = passwordEncoder;
-        this.ubicacionService = ubicacionService; this.emailService = emailService;
+        this.ubicacionService = ubicacionService; this.emailService = emailService; this.avatares = avatares;
     }
-    public Page<UsuarioResponse> listar(Pageable pageable) { return repository.findAllBy(pageable).map(this::toResponse); }
-    public UsuarioResponse obtener(Long id) { return toResponse(buscar(id)); }
+    public Page<UsuarioResponse> listar(Pageable pageable) { return repository.findAllBy(pageable).map(this::aRespuesta); }
+    public UsuarioResponse obtener(Long id) { return aRespuesta(buscar(id)); }
     public UsuarioResponse obtenerPorUsername(String username) {
-        return repository.findWithCiudadByUsernameIgnoreCase(username).map(this::toResponse).orElseThrow(this::notFound);
+        return repository.findWithCiudadByUsernameIgnoreCase(username).map(this::aRespuesta).orElseThrow(this::notFound);
     }
     @Transactional public UsuarioResponse crear(UsuarioCreateRequest r) {
         return crear(r, false);
@@ -61,14 +63,14 @@ public class UsuarioService {
         u.setEmail(email); u.setPasswordHash(passwordEncoder.encode(r.password()));
         u.setRol(rol); u.setTipoCliente(tipoCliente);
         u.setCiudad(r.ubicacion() != null ? ubicacionService.resolver(r.ubicacion()) : ciudad(r.ciudadId()));
-        u.setTelefono(r.telefono()); return toResponse(repository.save(u));
+        u.setTelefono(r.telefono()); return aRespuesta(repository.save(u));
     }
     @Transactional public UsuarioResponse actualizar(Long id, UsuarioUpdateRequest r) {
         Usuario u = buscar(id); validarUnicos(r.username(), r.email(), id);
         validarTipoCliente(r.rol() == null ? u.getRol() : r.rol(), r.tipoCliente(), r.apellidos());
         u.setNombre(r.nombre()); u.setApellidos(r.apellidos()); u.setUsername(r.username().trim()); u.setEmail(r.email().trim());
         if (r.rol() != null) u.setRol(r.rol()); u.setTipoCliente(r.tipoCliente()); u.setCiudad(ciudad(r.ciudadId()));
-        u.setTelefono(r.telefono()); if (r.estado() != null) u.setEstado(r.estado()); return toResponse(repository.save(u));
+        u.setTelefono(r.telefono()); if (r.estado() != null) u.setEstado(r.estado()); return aRespuesta(repository.save(u));
     }
     /**
      * RF-04 · Edición parcial del propio perfil: cada campo null se deja como está, así el cliente cambia solo lo que quiere.
@@ -102,7 +104,7 @@ public class UsuarioService {
         u.setTipoCliente(tipo);
         if (r.telefono() != null) u.setTelefono(vacioANull(r.telefono()));
         if (r.ubicacion() != null) u.setCiudad(ubicacionService.resolver(r.ubicacion()));
-        UsuarioResponse respuesta = toResponse(repository.save(u));
+        UsuarioResponse respuesta = aRespuesta(repository.save(u));
         if (cambiaCorreo) {
             String nombre = u.getNombre(), nuevoEnmascarado = enmascarar(emailNuevo);
             despuesDelCommit(() -> emailService.enviarAvisoCambioCorreo(emailAnterior, nombre, nuevoEnmascarado));
@@ -133,9 +135,14 @@ public class UsuarioService {
         Usuario u = buscar(id); u.setBloqueadoHasta(bloqueado ? OffsetDateTime.now().plusYears(100) : null);
         if (!bloqueado) u.setIntentosFallidos((short) 0); repository.save(u);
     }
-    @Transactional public void eliminar(Long id) { if (!repository.existsById(id)) throw notFound(); repository.deleteById(id); }
+    @Transactional public void eliminar(Long id) {
+        Usuario u = repository.findById(id).orElseThrow(this::notFound);
+        String foto = u.getFotoKey();
+        repository.deleteById(id);
+        if (foto != null) despuesDelCommit(() -> avatares.borrarSilencioso(foto));   // RF-05 RN-10
+    }
     private Usuario buscar(Long id) { return repository.findWithCiudadByUsuarioId(id).orElseThrow(this::notFound); }
-    private Usuario buscarPorUsername(String name) { return repository.findWithCiudadByUsernameIgnoreCase(name).orElseThrow(this::notFound); }
+    Usuario buscarPorUsername(String name) { return repository.findWithCiudadByUsernameIgnoreCase(name).orElseThrow(this::notFound); }
     private Ciudad ciudad(Long id) { return id == null ? null : ciudadRepository.findById(id).orElseThrow(() ->
             new ResponseStatusException(HttpStatus.NOT_FOUND, "Ciudad no encontrada")); }
     private void validarUnicos(String username, String email, Long id) {
@@ -149,10 +156,10 @@ public class UsuarioService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Los apellidos son obligatorios para una persona");
     }
     private ResponseStatusException notFound() { return new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado"); }
-    private UsuarioResponse toResponse(Usuario u) {
+    UsuarioResponse aRespuesta(Usuario u) {
         UsuarioResponse.CiudadResponse c = u.getCiudad() == null ? null : new UsuarioResponse.CiudadResponse(u.getCiudad().getCiudadId(), u.getCiudad().getNombre());
         return new UsuarioResponse(u.getUsuarioId(), u.getNombre(), u.getApellidos(), u.getUsername(), u.getEmail(),
                 u.getRol(), u.getTipoCliente(), c, u.getTelefono(), u.getEstado(), u.getIntentosFallidos(), u.getBloqueadoHasta(), u.getFechaRegistro(),
-                UbicacionService.aRespuesta(u.getCiudad()));
+                UbicacionService.aRespuesta(u.getCiudad()), avatares.url(u.getFotoKey()));
     }
 }

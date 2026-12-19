@@ -28,7 +28,7 @@ class UsuarioServiceTest {
     UsuarioService service;
     static final com.miproyecto.backend.ubicacion.dto.UbicacionDtos.UbicacionRequest UB =
             new com.miproyecto.backend.ubicacion.dto.UbicacionDtos.UbicacionRequest("CO", "SAN", 20768L);
-    @BeforeEach void setup() { service = new UsuarioService(repository, ciudadRepository, encoder, ubicacionService, emailService); }
+    @BeforeEach void setup() { service = new UsuarioService(repository, ciudadRepository, encoder, ubicacionService, emailService, mock(com.miproyecto.backend.usuario.foto.AvatarStorage.class)); }
 
     @Test void registroPublicoSinUbicacionEsRechazado() {
         var sinUbicacion = new UsuarioCreateRequest("Ana", "Pérez", "ana", "ana@example.com", "clave1234", null, null, null, null, null);

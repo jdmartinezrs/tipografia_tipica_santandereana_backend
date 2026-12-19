@@ -36,7 +36,7 @@ class UsuarioPerfilServiceTest {
     Usuario ana;
 
     @BeforeEach void setup() {
-        service = new UsuarioService(repository, ciudadRepository, encoder, ubicacionService, emailService);
+        service = new UsuarioService(repository, ciudadRepository, encoder, ubicacionService, emailService, mock(com.miproyecto.backend.usuario.foto.AvatarStorage.class));
         ana = new Usuario(); ana.setUsuarioId(5L); ana.setUsername("ana"); ana.setNombre("Ana"); ana.setApellidos("Pérez");
         ana.setEmail("ana@correo.com"); ana.setPasswordHash("hash"); ana.setRol(Usuario.Rol.CLIENTE);
         ana.setTipoCliente(Usuario.TipoCliente.PERSONA);

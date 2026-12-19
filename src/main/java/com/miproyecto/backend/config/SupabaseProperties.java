@@ -20,6 +20,10 @@ public class SupabaseProperties {
     @NotBlank
     private String bucketPreview;
 
+    /** RF-05 · Bucket público de fotos de perfil. */
+    @NotBlank
+    private String bucketAvatares = "avatares-usuarios";
+
     public String getUrl() {
         return url;
     }
@@ -60,5 +64,13 @@ public class SupabaseProperties {
                 ", bucketPrivate='" + bucketPrivate + '\'' +
                 ", bucketPreview='" + bucketPreview + '\'' +
                 '}';
+    }
+
+    public String getBucketAvatares() {
+        return bucketAvatares;
+    }
+
+    public void setBucketAvatares(String bucketAvatares) {
+        this.bucketAvatares = bucketAvatares;
     }
 }
