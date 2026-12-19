@@ -28,6 +28,9 @@ public class Departamento {
     @Column(name = "nombre", nullable = false, length = 100)
     private String nombre;
 
+    @Column(name = "codigo_iso", length = 10)
+    private String codigo;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "estado", nullable = false, length = 10)
     private Estado estado = Estado.ACTIVO;
@@ -42,6 +45,8 @@ public class Departamento {
     public void setPais(Pais pais) { this.pais = pais; }
     public String getNombre() { return nombre; }
     public void setNombre(String nombre) { this.nombre = nombre; }
+    public String getCodigo() { return codigo; }
+    public void setCodigo(String codigo) { this.codigo = codigo; }
     public Estado getEstado() { return estado; }
     public void setEstado(Estado estado) { this.estado = estado; }
 }

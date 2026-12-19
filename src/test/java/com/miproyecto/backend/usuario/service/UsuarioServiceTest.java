@@ -23,8 +23,10 @@ class UsuarioServiceTest {
     @Mock UsuarioRepository repository;
     @Mock CiudadRepository ciudadRepository;
     @Mock PasswordEncoder encoder;
+    @Mock com.miproyecto.backend.ubicacion.service.UbicacionService ubicacionService;
+    @Mock com.miproyecto.backend.notificacion.EmailService emailService;
     UsuarioService service;
-    @BeforeEach void setup() { service = new UsuarioService(repository, ciudadRepository, encoder); }
+    @BeforeEach void setup() { service = new UsuarioService(repository, ciudadRepository, encoder, ubicacionService, emailService); }
 
     @Test void creaUsuarioConPasswordHasheadaYRespuestaSinHash() {
         UsuarioCreateRequest request = new UsuarioCreateRequest("Ana", "Pérez", "ana", "ana@example.com",

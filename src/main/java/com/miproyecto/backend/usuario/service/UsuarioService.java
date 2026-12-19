@@ -2,16 +2,21 @@ package com.miproyecto.backend.usuario.service;
 
 import com.miproyecto.backend.ciudad.model.Ciudad;
 import com.miproyecto.backend.ciudad.repository.CiudadRepository;
+import com.miproyecto.backend.notificacion.EmailService;
+import com.miproyecto.backend.ubicacion.service.UbicacionService;
 import com.miproyecto.backend.usuario.dto.*;
 import com.miproyecto.backend.usuario.model.Usuario;
 import com.miproyecto.backend.usuario.repository.UsuarioRepository;
 import java.time.OffsetDateTime;
+import java.util.Locale;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
@@ -20,8 +25,15 @@ public class UsuarioService {
     private final UsuarioRepository repository;
     private final CiudadRepository ciudadRepository;
     private final PasswordEncoder passwordEncoder;
-    public UsuarioService(UsuarioRepository repository, CiudadRepository ciudadRepository, PasswordEncoder passwordEncoder) {
+    private final UbicacionService ubicacionService;
+    private final EmailService emailService;
+    public static final String MENSAJE_CORREO_EN_USO = "El correo ya está registrado por otro usuario.";
+    public static final String MENSAJE_PASSWORD_REQUERIDA = "Para cambiar el correo ingresa tu contraseña actual.";
+    public static final String MENSAJE_PASSWORD_INVALIDA = "La contraseña actual no es válida.";
+    public UsuarioService(UsuarioRepository repository, CiudadRepository ciudadRepository, PasswordEncoder passwordEncoder,
+            UbicacionService ubicacionService, EmailService emailService) {
         this.repository = repository; this.ciudadRepository = ciudadRepository; this.passwordEncoder = passwordEncoder;
+        this.ubicacionService = ubicacionService; this.emailService = emailService;
     }
     public Page<UsuarioResponse> listar(Pageable pageable) { return repository.findAllBy(pageable).map(this::toResponse); }
     public UsuarioResponse obtener(Long id) { return toResponse(buscar(id)); }
@@ -54,12 +66,57 @@ public class UsuarioService {
         if (r.rol() != null) u.setRol(r.rol()); u.setTipoCliente(r.tipoCliente()); u.setCiudad(ciudad(r.ciudadId()));
         u.setTelefono(r.telefono()); if (r.estado() != null) u.setEstado(r.estado()); return toResponse(repository.save(u));
     }
+    /**
+     * RF-04 · Edición parcial del propio perfil: cada campo null se deja como está, así el cliente cambia solo lo que quiere.
+     * En apellidos y teléfono, el texto vacío borra el valor. Rol, estado, bloqueo y username no cambian aquí.
+     */
     @Transactional public UsuarioResponse actualizarMe(String name, UsuarioMeUpdateRequest r) {
-        Usuario u = buscarPorUsername(name); validarUnicos(u.getUsername(), r.email(), u.getUsuarioId());
-        validarTipoCliente(u.getRol(), r.tipoCliente(), r.apellidos());
-        u.setNombre(r.nombre()); u.setApellidos(r.apellidos()); u.setEmail(r.email().trim());
-        u.setTipoCliente(r.tipoCliente()); u.setCiudad(ciudad(r.ciudadId())); u.setTelefono(r.telefono());
-        return toResponse(repository.save(u));
+        Usuario u = buscarPorUsername(name);
+        if (r.nombre() != null && r.nombre().isBlank())
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El nombre no puede quedar vacío");
+        String emailAnterior = u.getEmail();
+        String emailNuevo = r.email() == null ? emailAnterior : r.email().trim();
+        if (emailNuevo.isEmpty()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El correo no puede quedar vacío");
+        boolean cambiaCorreo = !emailNuevo.equalsIgnoreCase(emailAnterior);
+        if (cambiaCorreo) {
+            // La recuperación de contraseña llega al correo: cambiarlo exige la contraseña actual.
+            if (r.passwordActual() == null || r.passwordActual().isBlank())
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, MENSAJE_PASSWORD_REQUERIDA);
+            if (!passwordEncoder.matches(r.passwordActual(), u.getPasswordHash()))
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, MENSAJE_PASSWORD_INVALIDA);
+            if (repository.existsByEmailIgnoreCaseAndUsuarioIdNot(emailNuevo, u.getUsuarioId()))
+                throw new ResponseStatusException(HttpStatus.CONFLICT, MENSAJE_CORREO_EN_USO);
+        }
+        Usuario.TipoCliente tipo = r.tipoCliente() != null ? r.tipoCliente() : u.getTipoCliente();
+        String apellidos = r.apellidos() != null ? vacioANull(r.apellidos()) : u.getApellidos();
+        // La regla de apellidos solo se revisa si se tocan el tipo o los apellidos: datos antiguos no bloquean otros cambios.
+        if (r.tipoCliente() != null || r.apellidos() != null) validarTipoCliente(u.getRol(), tipo, apellidos);
+
+        if (r.nombre() != null) u.setNombre(r.nombre().trim());
+        u.setApellidos(apellidos);
+        u.setEmail(emailNuevo);
+        u.setTipoCliente(tipo);
+        if (r.telefono() != null) u.setTelefono(vacioANull(r.telefono()));
+        if (r.ubicacion() != null) u.setCiudad(ubicacionService.resolver(r.ubicacion()));
+        UsuarioResponse respuesta = toResponse(repository.save(u));
+        if (cambiaCorreo) {
+            String nombre = u.getNombre(), nuevoEnmascarado = enmascarar(emailNuevo);
+            despuesDelCommit(() -> emailService.enviarAvisoCambioCorreo(emailAnterior, nombre, nuevoEnmascarado));
+        }
+        return respuesta;
+    }
+    private static String vacioANull(String v) { return v.isBlank() ? null : v.trim(); }
+    static String enmascarar(String email) {
+        int at = email.indexOf('@');
+        if (at <= 1) return "***" + email.substring(Math.max(at, 0));
+        return email.charAt(0) + "***" + email.substring(at).toLowerCase(Locale.ROOT);
+    }
+    private static void despuesDelCommit(Runnable accion) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override public void afterCommit() { accion.run(); }
+            });
+        } else accion.run();
     }
     @Transactional public void cambiarPassword(Long id, CambioPasswordRequest r) { cambiarPassword(buscar(id), r); }
     @Transactional public void cambiarMiPassword(String name, CambioPasswordRequest r) { cambiarPassword(buscarPorUsername(name), r); }
@@ -91,6 +148,7 @@ public class UsuarioService {
     private UsuarioResponse toResponse(Usuario u) {
         UsuarioResponse.CiudadResponse c = u.getCiudad() == null ? null : new UsuarioResponse.CiudadResponse(u.getCiudad().getCiudadId(), u.getCiudad().getNombre());
         return new UsuarioResponse(u.getUsuarioId(), u.getNombre(), u.getApellidos(), u.getUsername(), u.getEmail(),
-                u.getRol(), u.getTipoCliente(), c, u.getTelefono(), u.getEstado(), u.getIntentosFallidos(), u.getBloqueadoHasta(), u.getFechaRegistro());
+                u.getRol(), u.getTipoCliente(), c, u.getTelefono(), u.getEstado(), u.getIntentosFallidos(), u.getBloqueadoHasta(), u.getFechaRegistro(),
+                UbicacionService.aRespuesta(u.getCiudad()));
     }
 }
