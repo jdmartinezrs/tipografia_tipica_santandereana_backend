@@ -26,6 +26,9 @@ public class Pais {
     @Column(name = "codigo_iso", nullable = false, length = 2, unique = true)
     private String codigoIso;
 
+    @Column(name = "indicativo_tel", length = 10)
+    private String indicativo;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "estado", nullable = false, length = 10)
     private Estado estado = Estado.ACTIVO;
@@ -40,6 +43,8 @@ public class Pais {
     public void setNombre(String nombre) { this.nombre = nombre; }
     public String getCodigoIso() { return codigoIso; }
     public void setCodigoIso(String codigoIso) { this.codigoIso = codigoIso; }
+    public String getIndicativo() { return indicativo; }
+    public void setIndicativo(String indicativo) { this.indicativo = indicativo; }
     public Estado getEstado() { return estado; }
     public void setEstado(Estado estado) { this.estado = estado; }
 }

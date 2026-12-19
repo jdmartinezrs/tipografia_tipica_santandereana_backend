@@ -58,6 +58,19 @@ public class SmtpEmailService implements EmailService {
         enviar(destinatario, "Tu contraseña fue cambiada", texto, html);
     }
 
+    @Async @Override
+    public void enviarAvisoCambioCorreo(String destinatarioAnterior, String nombre, String correoNuevoEnmascarado) {
+        String html = EmailTemplates.avisoCambioCorreo(nombre, correoNuevoEnmascarado);
+        String texto = """
+                Hola %s,
+
+                El correo de tu cuenta en Tipografía Típica de Santander se cambió a %s.
+                Desde ahora los avisos y la recuperación de contraseña llegarán a esa dirección.
+                Si no fuiste tú, escríbenos de inmediato para recuperar tu cuenta.
+                """.formatted(nombre, correoNuevoEnmascarado);
+        enviar(destinatarioAnterior, "El correo de tu cuenta fue cambiado", texto, html);
+    }
+
     private void enviar(String destinatario, String asunto, String texto, String html) {
         try {
             MimeMessage mensaje = mailSender.createMimeMessage();
@@ -106,6 +119,15 @@ public class SmtpEmailService implements EmailService {
                     <p style="margin:0;font-size:14px">Si <strong>no fuiste tú</strong>, solicita de inmediato una nueva recuperación de contraseña desde la pantalla de inicio de sesión.</p>
                     """.formatted(HtmlUtils.htmlEscape(nombre));
             return marco("Tu contraseña fue cambiada", "La contraseña de tu cuenta se cambió correctamente.", cuerpo);
+        }
+
+        static String avisoCambioCorreo(String nombre, String correoNuevoEnmascarado) {
+            String cuerpo = """
+                    <p style="margin:0 0 16px">Hola <strong>%s</strong>,</p>
+                    <p style="margin:0 0 16px">El correo de tu cuenta se cambió a <strong>%s</strong>. Desde ahora los avisos y la recuperación de contraseña llegarán a esa dirección.</p>
+                    <p style="margin:0;font-size:14px">Si <strong>no fuiste tú</strong>, escríbenos de inmediato para recuperar tu cuenta.</p>
+                    """.formatted(HtmlUtils.htmlEscape(nombre), HtmlUtils.htmlEscape(correoNuevoEnmascarado));
+            return marco("El correo de tu cuenta fue cambiado", "El correo de tu cuenta se cambió.", cuerpo);
         }
 
         private static String marco(String titulo, String preencabezado, String cuerpo) {

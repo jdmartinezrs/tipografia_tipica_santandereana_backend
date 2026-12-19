@@ -15,10 +15,10 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     Optional<Usuario> findByUsernameIgnoreCase(String username);
     Optional<Usuario> findByEmailIgnoreCase(String email);
 
-    @EntityGraph(attributePaths = "ciudad")
+    @EntityGraph(attributePaths = {"ciudad", "ciudad.departamento", "ciudad.departamento.pais"})
     Optional<Usuario> findWithCiudadByUsuarioId(Long usuarioId);
 
-    @EntityGraph(attributePaths = "ciudad")
+    @EntityGraph(attributePaths = {"ciudad", "ciudad.departamento", "ciudad.departamento.pais"})
     Optional<Usuario> findWithCiudadByUsernameIgnoreCase(String username);
 
     @EntityGraph(attributePaths = "ciudad")

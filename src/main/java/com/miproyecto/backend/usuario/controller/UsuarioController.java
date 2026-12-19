@@ -18,7 +18,7 @@ public class UsuarioController {
     public UsuarioController(UsuarioService service) { this.service = service; }
     @GetMapping public Page<UsuarioResponse> listar(Pageable pageable) { return service.listar(pageable); }
     @GetMapping("/me") public UsuarioResponse me(Authentication a) { return service.obtenerPorUsername(a.getName()); }
-    @PutMapping("/me") public UsuarioResponse actualizarMe(Authentication a, @Valid @RequestBody UsuarioMeUpdateRequest r) { return service.actualizarMe(a.getName(), r); }
+    @RequestMapping(path = "/me", method = {RequestMethod.PATCH, RequestMethod.PUT}) public UsuarioResponse actualizarMe(Authentication a, @Valid @RequestBody UsuarioMeUpdateRequest r) { return service.actualizarMe(a.getName(), r); }
     @PutMapping("/me/password") public ResponseEntity<Void> cambiarMiPassword(Authentication a, @Valid @RequestBody CambioPasswordRequest r) {
         service.cambiarMiPassword(a.getName(), r); return ResponseEntity.noContent().build();
     }

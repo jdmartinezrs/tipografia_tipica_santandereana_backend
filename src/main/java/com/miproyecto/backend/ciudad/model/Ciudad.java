@@ -28,6 +28,9 @@ public class Ciudad {
     @Column(name = "nombre", nullable = false, length = 100)
     private String nombre;
 
+    @Column(name = "codigo_externo")
+    private Long codigoExterno;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "estado", nullable = false, length = 10)
     private Estado estado = Estado.ACTIVO;
@@ -42,6 +45,8 @@ public class Ciudad {
     public void setDepartamento(Departamento departamento) { this.departamento = departamento; }
     public String getNombre() { return nombre; }
     public void setNombre(String nombre) { this.nombre = nombre; }
+    public Long getCodigoExterno() { return codigoExterno; }
+    public void setCodigoExterno(Long codigoExterno) { this.codigoExterno = codigoExterno; }
     public Estado getEstado() { return estado; }
     public void setEstado(Estado estado) { this.estado = estado; }
 }

@@ -1,6 +1,8 @@
 package com.miproyecto.backend.usuario.dto;
 
+import com.miproyecto.backend.ubicacion.dto.UbicacionDtos.UbicacionRequest;
 import com.miproyecto.backend.usuario.model.Usuario;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -15,5 +17,7 @@ public record UsuarioCreateRequest(
         Usuario.Rol rol,
         Usuario.TipoCliente tipoCliente,
         Long ciudadId,
-        @Size(max = 20) String telefono) {
+        @Size(max = 20) String telefono,
+        /** Obligatoria en el registro público (RF-04); el administrador puede seguir usando ciudadId. */
+        @Valid UbicacionRequest ubicacion) {
 }
