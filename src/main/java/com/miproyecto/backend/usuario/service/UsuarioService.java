@@ -29,6 +29,7 @@ public class UsuarioService {
     private final EmailService emailService;
     public static final String MENSAJE_CORREO_EN_USO = "El correo ya está registrado por otro usuario.";
     public static final String MENSAJE_PASSWORD_REQUERIDA = "Para cambiar el correo ingresa tu contraseña actual.";
+    public static final String MENSAJE_UBICACION_REQUERIDA = "Selecciona tu país, departamento y ciudad.";
     public static final String MENSAJE_PASSWORD_INVALIDA = "La contraseña actual no es válida.";
     public UsuarioService(UsuarioRepository repository, CiudadRepository ciudadRepository, PasswordEncoder passwordEncoder,
             UbicacionService ubicacionService, EmailService emailService) {
@@ -54,10 +55,13 @@ public class UsuarioService {
                 ? Usuario.TipoCliente.PERSONA : r.tipoCliente();
         validarUnicos(username, email, null);
         validarTipoCliente(rol, tipoCliente, r.apellidos());
+        if (!admin && r.ubicacion() == null)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, MENSAJE_UBICACION_REQUERIDA);
         Usuario u = new Usuario(); u.setNombre(r.nombre()); u.setApellidos(r.apellidos()); u.setUsername(r.username().trim());
         u.setEmail(email); u.setPasswordHash(passwordEncoder.encode(r.password()));
         u.setRol(rol); u.setTipoCliente(tipoCliente);
-        u.setCiudad(ciudad(r.ciudadId())); u.setTelefono(r.telefono()); return toResponse(repository.save(u));
+        u.setCiudad(r.ubicacion() != null ? ubicacionService.resolver(r.ubicacion()) : ciudad(r.ciudadId()));
+        u.setTelefono(r.telefono()); return toResponse(repository.save(u));
     }
     @Transactional public UsuarioResponse actualizar(Long id, UsuarioUpdateRequest r) {
         Usuario u = buscar(id); validarUnicos(r.username(), r.email(), id);

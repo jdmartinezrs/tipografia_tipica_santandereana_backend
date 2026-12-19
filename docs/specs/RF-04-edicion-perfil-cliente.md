@@ -182,3 +182,12 @@ Angular ──► /api/ubicaciones/... (backend) ──► caché 24 h ──►
 3. [x] Backend: pruebas → `UbicacionProvider` + caché → `UbicacionController` → `UsuarioService.actualizarMe`.
 4. [x] Frontend: pruebas → `LocationsService` HTTP → `ProfilePage` y ruta `/perfil` → enlace "Mi perfil".
 5. [ ] Prueba manual con la API real.
+
+## Ampliación: ubicación en el registro
+
+| ID | Regla |
+|---|---|
+| RN-12 | El registro público (`POST /api/usuarios` sin sesión de administrador) exige `ubicacion` (`paisIso2`, `departamentoIso`, `ciudadId`); sin ella responde 400 "Selecciona tu país, departamento y ciudad." Se resuelve y guarda igual que en la edición de perfil (RN-7). Los administradores pueden seguir creando usuarios sin ubicación. |
+| RN-13 | El formulario de registro usa la misma cascada país → departamento → ciudad que Settings, con Colombia preseleccionada. Al elegir país se sugiere su indicativo telefónico si el teléfono aún está vacío. Si la API de ubicación falla, se muestra el error con la opción de reintentar. |
+
+Pruebas: `UsuarioServiceTest` (registroPublicoSinUbicacionEsRechazado, registroPublicoGuardaLaCiudadResuelta, administradorPuedeCrearSinUbicacion) y `register-form.spec.ts`.
