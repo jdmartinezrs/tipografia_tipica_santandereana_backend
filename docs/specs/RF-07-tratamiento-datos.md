@@ -1,6 +1,6 @@
 # RF-07 · Tratamiento de datos personales (habeas data)
 
-**Estado:** en desarrollo · **Ramas:** `feature/backTratamientoDatos`, `feature/frontTratamientoDatos`
+**Estado:** en `develop`
 
 ## Requisito
 
