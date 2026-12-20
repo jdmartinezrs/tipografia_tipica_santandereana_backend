@@ -54,20 +54,165 @@ export SUPABASE_SECRET_KEY=sb_secret_xxx
 
 Si `SUPABASE_SECRET_KEY` no está definida, la aplicación falla al arrancar con un error de validación que indica la propiedad faltante. No agregues la publishable key ni claves reales a archivos versionados; `.gitignore` ya excluye `.env`, `application-local.properties` y `application-secret.properties`.
 
+## Requisitos implementados
+
+Cada requisito se desarrolla con su spec en `docs/specs/` (primero la spec, luego las pruebas y luego el código). Esta sección resume qué hace cada uno, sus rutas, los scripts de base de datos y la configuración que necesita.
+
+| Requisito | Estado | Spec |
+|---|---|---|
+| RF-02 · Autenticación y bloqueo por intentos fallidos | Endurecido (rama `feature/backSeguridadLogin`) | [RF-02](docs/specs/RF-02-autenticacion-bloqueo.md) |
+| RF-03 · Recuperación de contraseña por correo | En `develop` | [RF-03](docs/specs/RF-03-recuperacion-password.md) |
+| RF-04 · Edición de perfil y ubicación | En `develop` | [RF-04](docs/specs/RF-04-edicion-perfil-cliente.md) |
+| RF-05 · Foto de perfil | En `develop` | [RF-05](docs/specs/RF-05-foto-perfil.md) |
+| Registro, usuarios, catálogo y administración de tipografías | En `develop` (anteriores a las specs) | — |
+
+### RF-02 · Autenticación y bloqueo por intentos fallidos
+
+- Inicio de sesión con usuario y contraseña; responde un token de acceso JWT de **15 min** y un token de renovación de **7 días** que rota en cada uso.
+- **Cerrar sesión invalida el token de acceso de inmediato**: cada token lleva el id de su sesión (`sid`) y se comprueba en cada petición.
+- **Bloqueo:** el 5.º fallo seguido bloquea la cuenta 1 minuto; al vencer, el contador vuelve a 0.
+- **Contra ataques:** mensaje único "Usuario o contraseña incorrectos." (no revela qué usuarios existen), máximo 20 fallos por IP en 15 min (429), contador con bloqueo de fila, y cierre de todas las sesiones al cambiar la contraseña, al restablecerla o al ser bloqueado por un administrador. Reutilizar un token de renovación ya usado cierra todas las sesiones.
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| POST | `/api/auth/login` | `{username, password}` → tokens |
+| POST | `/api/auth/refresh` | `{refreshToken}` → tokens nuevos |
+| POST | `/api/auth/logout` | `{refreshToken}` → cierra esa sesión (204) |
+| POST | `/api/auth/logout-all` | Cierra todas las sesiones del usuario autenticado (204) |
+
+Configuración: `JWT_SECRET` (obligatoria, mínimo 32 bytes), `JWT_ACCESS_MINUTES`, `JWT_REFRESH_DAYS`, `AUTH_MAX_FAILED_ATTEMPTS`, `AUTH_LOCK_MINUTES`, `AUTH_IP_MAX_FAILURES`, `AUTH_IP_WINDOW_MINUTES`. Script: `sesion_token_postgresql.sql`. Detrás de un proxy, configura `server.forward-headers-strategy=native` para que el límite por IP use la IP real.
+
+### RF-03 · Recuperación de contraseña
+
+- "¿Olvidaste tu contraseña?" envía un enlace al correo, válido **10 minutos** y de un solo uso. La respuesta es la misma exista o no el correo.
+- Límite de 3 solicitudes por correo cada 15 minutos. Al restablecer la contraseña se cierran todas las sesiones.
+- El correo usa la plantilla de la marca con el logo incrustado.
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| POST | `/api/auth/password/olvido` | `{email}` → envía el enlace |
+| POST | `/api/auth/password/validar` | `{token}` → comprueba que siga vigente |
+| POST | `/api/auth/password/restablecer` | `{token, passwordNueva}` → cambia la contraseña |
+
+Configuración: `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_SMTP_AUTH`, `MAIL_SMTP_STARTTLS`, `MAIL_FROM`, `FRONTEND_URL`, `AUTH_RESET_TOKEN_MINUTES`. Para Gmail se usa una **contraseña de aplicación** (requiere verificación en dos pasos). Script: `password_reset_token_postgresql.sql`.
+
+### RF-04 · Edición de perfil y ubicación
+
+- El cliente consulta y edita su perfil (nombre, apellidos, correo, tipo de cliente, teléfono y ubicación) con **edición parcial**: solo cambia lo que envía.
+- Cambiar el correo exige la contraseña actual, valida que nadie más lo use (409) y avisa al correo anterior.
+- Países, departamentos y ciudades vienen de la API **CountryStateCity**, con caché de 24 h. Al guardar, la ubicación elegida se registra en las tablas `pais`, `departamento` y `ciudad` (reutiliza las filas que ya existían).
+- El registro público exige la ubicación y acepta el tipo de cliente.
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| GET | `/api/usuarios/me` | Perfil del usuario autenticado |
+| PATCH (o PUT) | `/api/usuarios/me` | Edición parcial del perfil |
+| GET | `/api/ubicaciones/paises` | Lista de países (pública) |
+| GET | `/api/ubicaciones/paises/{iso2}/departamentos` | Departamentos de un país |
+| GET | `/api/ubicaciones/paises/{iso2}/departamentos/{iso}/ciudades` | Ciudades de un departamento |
+
+Configuración: `CSC_API_KEY` (clave de CountryStateCity). Script: `ubicacion_externa_postgresql.sql`.
+
+### RF-05 · Foto de perfil
+
+- El usuario sube, cambia o quita su foto. Se valida por contenido (solo JPEG o PNG reales), máximo 2 MB y 6000 px por lado.
+- Se vuelve a guardar a 256×256, lo que elimina los metadatos (EXIF, GPS). Se guarda con un nombre aleatorio en el bucket público `avatares-usuarios`; la foto anterior se borra después de guardar.
+- Las respuestas de usuario incluyen `fotoUrl`.
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| PUT | `/api/usuarios/me/foto` | Multipart, campo `foto` → sube o reemplaza |
+| DELETE | `/api/usuarios/me/foto` | Quita la foto |
+
+Configuración: bucket `avatares-usuarios` en Supabase (público, 2 MB, `image/jpeg` e `image/png`, sin políticas de escritura). Usa la misma `SUPABASE_SECRET_KEY`. Script: `foto_perfil_postgresql.sql`.
+
+### Registro y gestión de usuarios
+
+- **Registro público** de clientes: nombre, apellidos (obligatorios para Persona), username, correo, contraseña (mínimo 8 caracteres con letra y número), teléfono, tipo de cliente y ubicación. Username y correo deben ser únicos (409). La contraseña se guarda cifrada con BCrypt.
+- Un administrador autenticado puede crear usuarios con otro rol y sin ubicación.
+- El usuario autenticado puede cambiar su contraseña indicando la actual (cierra sus demás sesiones).
+- **Administración** (solo `ADMIN`): listar, consultar, editar, cambiar contraseña, bloquear o desbloquear (bloquear cierra sus sesiones) y eliminar usuarios (también borra su foto).
+
+| Método | Ruta | Acceso | Descripción |
+|---|---|---|---|
+| POST | `/api/usuarios` | Público | Registro (201) |
+| PUT | `/api/usuarios/me/password` | Autenticado | `{passwordActual, passwordNueva}` (204) |
+| GET | `/api/usuarios?page=&size=` | ADMIN | Lista paginada |
+| GET | `/api/usuarios/{id}` | ADMIN | Consulta |
+| PUT | `/api/usuarios/{id}` | ADMIN | Edita |
+| PUT | `/api/usuarios/{id}/password` | ADMIN | Cambia la contraseña |
+| PUT | `/api/usuarios/{id}/bloqueo?bloqueado=true\|false` | ADMIN | Bloquea o desbloquea (204) |
+| DELETE | `/api/usuarios/{id}` | ADMIN | Elimina (204) |
+
+### Catálogo para clientes
+
+- Lista paginada de tipografías publicadas con búsqueda por texto y detalle por slug, con sus variantes y la URL de la vista previa (`woff2` en el bucket público `fuentes-previews`).
+
+| Método | Ruta | Acceso | Descripción |
+|---|---|---|---|
+| GET | `/api/catalogo/tipografias?q=&page=0&size=12` | Autenticado | Listado |
+| GET | `/api/catalogo/tipografias/{slug}` | Autenticado | Detalle con variantes |
+
+### Administración de tipografías
+
+- Crear tipografías, listarlas con búsqueda, ver su detalle y publicarlas u ocultarlas.
+- **Subida de variantes:** varios archivos a la vez (TTF, OTF, WOFF o WOFF2, máximo 10 MB cada uno). El formato se valida por su contenido y debe coincidir con la extensión; las fuentes variables no se aceptan (se suben instancias estáticas). El archivo completo va al bucket privado `fuentes-tipograficas` y se genera una vista previa `woff2` en `fuentes-previews` (ver "Conversión de previews").
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| GET | `/api/admin/tipografias?q=&page=0&size=10` | Listado |
+| GET | `/api/admin/tipografias/{id}` | Detalle |
+| POST | `/api/admin/tipografias` | Crea `{nombre, descripcion, artistaId, categoriaId, precioFamilia}` (201) |
+| PATCH | `/api/admin/tipografias/{id}/estado` | `{estado: PUBLICADA\|OCULTA}` |
+| POST | `/api/admin/tipografias/{id}/variantes` | Multipart: `files` (uno o más), `precio`, `precios` opcional |
+| GET | `/api/admin/artistas` | Artistas para los formularios |
+| GET | `/api/admin/categorias` | Categorías para los formularios |
+
+Los CRUD básicos de tipografías (`/api/tipografias`) y artistas (`/api/artistas`) se describen en "API disponible". La lectura es pública y la escritura exige `ADMIN`.
+
+### Errores
+
+Los errores de la API responden `{"status": <código>, "mensaje": "<texto>"}`. Los errores de autenticación y permisos del filtro de seguridad responden 401 o 403 con `message`.
+
+## Scripts de base de datos
+
+Como Hibernate solo valida el esquema, cada requisito que cambia tablas trae un script en `src/main/resources/db/`. Ejecútalos una vez, en este orden, antes de arrancar con una base nueva (todos se pueden repetir sin dañar datos, salvo `normalizar_tipos_postgresql.sql`, que debes revisar antes):
+
+| Orden | Script | Requisito |
+|---|---|---|
+| 1 | `usuario_auth_postgresql.sql` | Usuarios y tokens de renovación |
+| 2 | `permitir_tipo_cliente_nulo_postgresql.sql` | Tipo de cliente opcional |
+| 3 | `password_reset_token_postgresql.sql` | RF-03 |
+| 4 | `ubicacion_externa_postgresql.sql` | RF-04 |
+| 5 | `foto_perfil_postgresql.sql` | RF-05 |
+| 6 | `sesion_token_postgresql.sql` | RF-02 |
+
+```powershell
+psql -U juan_admin -d tipografia_tipica_santander -f src/main/resources/db/sesion_token_postgresql.sql
+```
+
+## Claves locales
+
+Las claves nunca van en archivos versionados. Ponlas en `src/main/resources/application-local.properties` (ignorado por Git) o como variables de entorno: `DB_PASSWORD`, `JWT_SECRET`, `SUPABASE_SECRET_KEY`, `MAIL_USERNAME`, `MAIL_PASSWORD` y `CSC_API_KEY`.
+
 ## Arquitectura
 
-El backend es un monolito organizado por dominio. El módulo de tipografías implementa el flujo completo HTTP → DTO y validación → servicio transaccional → repositorios JPA. El módulo de artistas sigue esa separación para su CRUD. Otros dominios tienen actualmente entidades y algunos repositorios, y se completarán según los casos de uso requeridos.
+El backend es un monolito organizado por dominio. Cada módulo sigue el flujo HTTP → DTO y validación → servicio transaccional → repositorios JPA. Los dominios de compras, descargas y licencias tienen por ahora solo entidades.
 
 ```text
 com.miproyecto.backend
-├── artista/       controller, dto, model, repository, service
-├── categoria/     model, repository
-├── compra/        model
-├── descarga/      model
-├── licencia/      model
-├── peso/          model, repository
-├── tipografia/    controller, dto, model, repository, service
-└── usuario/       model
+├── artista/       CRUD de artistas
+├── auth/          login, tokens, sesiones, bloqueo y recuperación de contraseña (RF-02, RF-03)
+├── categoria/     categorías de tipografías
+├── ciudad/ departamento/ pais/   ubicación local (RF-04)
+├── compra/ descarga/ licencia/   entidades de compras (pendiente de casos de uso)
+├── config/        seguridad, CORS, caché, errores y propiedades de Supabase
+├── notificacion/  envío de correos con plantillas de la marca (RF-03, RF-04)
+├── peso/          pesos tipográficos
+├── storage/       cliente de Supabase Storage
+├── tipografia/    catálogo, administración y subida de variantes
+├── ubicacion/     integración con CountryStateCity (RF-04)
+└── usuario/       registro, perfil, foto (RF-05) y administración de usuarios
 ```
 
 Las variantes y archivos de fuentes son entidades del dominio de tipografías. El detalle de compra pertenece a `compra`.
@@ -202,7 +347,14 @@ Hibernate está configurado para validar el esquema, no para crearlo ni actualiz
 - `pom.xml`: versión de Java, Spring Boot y dependencias.
 - `ANALISIS_ARQUITECTURA.md`: revisión de fortalezas, riesgos y recomendaciones.
 
-En producción, configura credenciales y orígenes CORS mediante el entorno de despliegue, desactiva el registro detallado de SQL y habilita autenticación y autorización antes de exponer endpoints.
+En producción, configura credenciales y orígenes CORS mediante el entorno de despliegue y desactiva el registro detallado de SQL (`spring.jpa.show-sql`).
 
-$ mvn clean package
-java -jar ./target/demo-0.0.1-SNAPSHOT.jar
+## Pruebas y empaquetado
+
+```powershell
+.\mvnw.cmd test
+.\mvnw.cmd clean package
+java -jar .\target\demo-0.0.1-SNAPSHOT.jar
+```
+
+Las pruebas no necesitan base de datos ni Supabase: usan Mockito, `@WebMvcTest` y `MockRestServiceServer`. La única prueba que llama a Supabase de verdad se omite si no hay clave.
