@@ -40,7 +40,7 @@ public class UsuarioController {
             jakarta.servlet.http.HttpServletRequest request) {
         boolean admin = authentication != null && authentication.isAuthenticated()
                 && authentication.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
-        // RF-07 · El registro guarda la prueba de la autorización del tratamiento de datos.
+        // RNF-01 · El registro guarda la prueba de la autorización del tratamiento de datos.
         return ResponseEntity.status(HttpStatus.CREATED).body(privacidadService.registrar(r, admin,
                 com.miproyecto.backend.privacidad.controller.PrivacidadController.origen(request)));
     }

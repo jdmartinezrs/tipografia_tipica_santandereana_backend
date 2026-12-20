@@ -23,7 +23,7 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 
-/** RF-07 · Autorización del tratamiento de datos y derechos del titular (Ley 1581 de 2012). */
+/** RNF-01 · Autorización del tratamiento de datos y derechos del titular (Ley 1581 de 2012). */
 @Service
 @Transactional(readOnly = true)
 public class PrivacidadService {

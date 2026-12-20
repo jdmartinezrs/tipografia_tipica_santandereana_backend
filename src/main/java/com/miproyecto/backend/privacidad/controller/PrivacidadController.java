@@ -11,7 +11,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
-/** RF-07 · Política de tratamiento de datos y derechos del titular. */
+/** RNF-01 · Política de tratamiento de datos y derechos del titular. */
 @RestController
 @RequestMapping("/api")
 public class PrivacidadController {

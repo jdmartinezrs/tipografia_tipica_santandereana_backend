@@ -1,7 +1,9 @@
 package com.miproyecto.backend.tipografia.service;
 
 import com.miproyecto.backend.tipografia.dto.CatalogoDetalleResponse;
+import com.miproyecto.backend.tipografia.dto.CatalogoFiltrosResponse;
 import com.miproyecto.backend.tipografia.dto.CatalogoListadoResponse;
+import java.math.BigDecimal;
 import com.miproyecto.backend.tipografia.model.Tipografia;
 import com.miproyecto.backend.tipografia.repository.TipografiaRepository;
 import com.miproyecto.backend.tipografia.repository.VarianteRepository;
@@ -18,7 +20,8 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 @Transactional(readOnly = true)
 public class CatalogoService {
-    private static final int MAX_PAGE_SIZE = 50;
+    /** RF-07 RN-1 · Máximo de fuentes por página. */
+    public static final int MAX_PAGE_SIZE = 12;
     private final TipografiaRepository tipografias;
     private final VarianteRepository variantes;
 
@@ -27,12 +30,20 @@ public class CatalogoService {
         this.variantes = variantes;
     }
 
-    public CatalogoListadoResponse listar(String q, int page, int size) {
+    /** RF-07 RN-4 · Filtros opcionales y combinables del catálogo. */
+    public record Filtros(String q, Long categoriaId, Long artistaId, BigDecimal precioMin, BigDecimal precioMax) {
+        public static Filtros soloBusqueda(String q) { return new Filtros(q, null, null, null, null); }
+    }
+
+    public CatalogoListadoResponse listar(String q, int page, int size) { return listar(Filtros.soloBusqueda(q), page, size); }
+
+    public CatalogoListadoResponse listar(Filtros f, int page, int size) {
         if (page < 0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "page debe ser mayor o igual a 0");
+        if (size < 1) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "size debe ser mayor que 0");
         int pageSize = Math.min(size, MAX_PAGE_SIZE);
-        if (pageSize < 1) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "size debe ser mayor que 0");
-        String search = normalize(q);
-        var result = tipografias.buscarCatalogo(search,
+        validarPrecios(f.precioMin(), f.precioMax());
+        String search = normalize(f.q());
+        var result = tipografias.buscarCatalogo(search, f.categoriaId(), f.artistaId(), f.precioMin(), f.precioMax(),
                 PageRequest.of(page, pageSize, Sort.by(Sort.Direction.ASC, "nombre")));
         List<Long> ids = result.getContent().stream().map(TipografiaRepository.CatalogoListado::getId).toList();
         Map<Long, List<CatalogoListadoResponse.Variante>> variantesPorTipografia = ids.isEmpty() ? Map.of()
@@ -57,11 +68,30 @@ public class CatalogoService {
                 tipografia.getPrecioFamilia(), detalleVariantes);
     }
 
-    private String normalize(String q) {
+    /** RF-07 RN-6 · Categorías, artistas y rango de precios de las fuentes publicadas. */
+    public CatalogoFiltrosResponse filtros() {
+        var rango = tipografias.rangoPrecioDelCatalogo();
+        return new CatalogoFiltrosResponse(
+                tipografias.categoriasDelCatalogo().stream().map(o -> new CatalogoFiltrosResponse.Opcion(o.getId(), o.getNombre())).toList(),
+                tipografias.artistasDelCatalogo().stream().map(o -> new CatalogoFiltrosResponse.Opcion(o.getId(), o.getNombre())).toList(),
+                rango == null ? null : rango.getMinimo(), rango == null ? null : rango.getMaximo());
+    }
+
+    private static void validarPrecios(BigDecimal min, BigDecimal max) {
+        if ((min != null && min.signum() < 0) || (max != null && max.signum() < 0))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El precio no puede ser negativo");
+        if (min != null && max != null && min.compareTo(max) > 0)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El precio mínimo no puede ser mayor que el máximo");
+    }
+
+    /** RF-07 RN-3 · Minúsculas, sin tildes (igual que translate() en la consulta) y con % y _ escapados. */
+    static String normalize(String q) {
         if (q == null) return null;
         String value = q.trim();
         if (value.length() > 100) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "q no puede superar 100 caracteres");
         if (value.isEmpty()) return null;
-        return value.toLowerCase(java.util.Locale.ROOT).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+        String sinTildes = java.text.Normalizer.normalize(value.toLowerCase(java.util.Locale.ROOT), java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "");
+        return sinTildes.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 }

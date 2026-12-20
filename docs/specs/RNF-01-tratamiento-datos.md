@@ -1,4 +1,4 @@
-# RF-07 · Tratamiento de datos personales (habeas data)
+# RNF-01 · Tratamiento de datos personales (habeas data)
 
 **Estado:** en `develop`
 
@@ -19,7 +19,7 @@ La aplicación recoge datos personales (nombre, apellidos, correo, teléfono, ub
 | RN-1 | El registro público exige `aceptaTratamiento: true`; si falta, 400 "Debes aceptar la Política de tratamiento de datos personales." La casilla del formulario empieza **sin marcar**. |
 | RN-2 | Cada aceptación o revocación se guarda como una fila **nueva** de `consentimiento` (nunca se modifica): usuario, tipo, versión de la política, aceptado o revocado, fecha, IP y navegador. Es la prueba de la autorización. |
 | RN-3 | La versión vigente se configura en `app.privacidad.politica-version` (y su fecha en `app.privacidad.politica-vigente-desde`). Al cambiar el texto de la política se cambian la versión del backend y la que muestra la página del frontend. |
-| RN-4 | Si el usuario no ha aceptado la versión vigente (cuentas anteriores a RF-07, creadas por un administrador o tras un cambio de política), al entrar a la app se muestra una ventana que **no se puede cerrar** con "Aceptar y continuar" o "Cerrar sesión". |
+| RN-4 | Si el usuario no ha aceptado la versión vigente (cuentas anteriores a este requisito, creadas por un administrador o tras un cambio de política), al entrar a la app se muestra una ventana que **no se puede cerrar** con "Aceptar y continuar" o "Cerrar sesión". |
 | RN-5 | La aceptación de una versión distinta de la vigente se rechaza (409) para que nadie acepte un texto que no vio. |
 | RN-6 | Los correos de novedades y promociones son una autorización **aparte y opcional** (`MARKETING`); se activa o desactiva desde Configuración y no afecta el uso de la cuenta. Por ahora el registro no la ofrece. |
 | RN-7 | **Conocer:** `GET /api/usuarios/me/datos` descarga en JSON el perfil y el historial de autorizaciones. **Actualizar y rectificar:** Configuración (RF-04). |

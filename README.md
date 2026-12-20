@@ -65,8 +65,9 @@ Cada requisito se desarrolla con su spec en `docs/specs/` (primero la spec, lueg
 | RF-04 · Edición de perfil y ubicación | En `develop` | [RF-04](docs/specs/RF-04-edicion-perfil-cliente.md) |
 | RF-05 · Foto de perfil | En `develop` | [RF-05](docs/specs/RF-05-foto-perfil.md) |
 | RF-06 · Cierre de sesión por inactividad | En `develop` | [RF-06](docs/specs/RF-06-cierre-inactividad.md) |
-| RF-07 · Tratamiento de datos personales | En `develop` | [RF-07](docs/specs/RF-07-tratamiento-datos.md) |
-| Registro, usuarios, catálogo y administración de tipografías | En `develop` (anteriores a las specs) | — |
+| RF-07 · Listado, búsqueda y filtrado de fuentes | En `develop` | [RF-07](docs/specs/RF-07-catalogo-fuentes.md) |
+| RNF-01 · Tratamiento de datos personales | En `develop` | [RNF-01](docs/specs/RNF-01-tratamiento-datos.md) |
+| Registro, usuarios y administración de tipografías | En `develop` (anteriores a las specs) | — |
 
 ### RF-02 · Autenticación y bloqueo por intentos fallidos
 
@@ -140,7 +141,7 @@ Configuración: bucket `avatares-usuarios` en Supabase (público, 2 MB, `image/j
 
 Configuración: `AUTH_IDLE_MINUTES` (15) y `JWT_REFRESH_HOURS` (12). Script: `inactividad_postgresql.sql`. El login y la renovación devuelven `inactividadMinutos` para que el frontend avise y cierre con el mismo tiempo. Para probarlo sin esperar, usa `app.auth.idle-minutes=2` en `application-local.properties` (aviso al minuto, cierre a los 2).
 
-### RF-07 · Tratamiento de datos personales
+### RNF-01 · Tratamiento de datos personales
 
 - Cumple la Ley 1581 de 2012: el registro público exige `aceptaTratamiento: true` (400 si falta). Las promociones (`MARKETING`) se activan después desde Configuración.
 - Cada aceptación o revocación queda como **prueba** en la tabla `consentimiento` (usuario, tipo, versión de la política, fecha, IP y navegador); las filas nunca se modifican.
@@ -167,7 +168,7 @@ Configuración: `POLITICA_VERSION` (1.0) y `POLITICA_VIGENTE_DESDE`. Al cambiar 
 
 | Método | Ruta | Acceso | Descripción |
 |---|---|---|---|
-| POST | `/api/usuarios` | Público | Registro (201); exige `aceptaTratamiento` (RF-07) |
+| POST | `/api/usuarios` | Público | Registro (201); exige `aceptaTratamiento` (RNF-01) |
 | PUT | `/api/usuarios/me/password` | Autenticado | `{passwordActual, passwordNueva}` (204) |
 | GET | `/api/usuarios?page=&size=` | ADMIN | Lista paginada |
 | GET | `/api/usuarios/{id}` | ADMIN | Consulta |
@@ -176,13 +177,18 @@ Configuración: `POLITICA_VERSION` (1.0) y `POLITICA_VIGENTE_DESDE`. Al cambiar 
 | PUT | `/api/usuarios/{id}/bloqueo?bloqueado=true\|false` | ADMIN | Bloquea o desbloquea (204) |
 | DELETE | `/api/usuarios/{id}` | ADMIN | Elimina (204) |
 
-### Catálogo para clientes
+### RF-07 · Listado, búsqueda y filtrado de fuentes
 
-- Lista paginada de tipografías publicadas con búsqueda por texto y detalle por slug, con sus variantes y la URL de la vista previa (`woff2` en el bucket público `fuentes-previews`).
+- Solo fuentes **publicadas** (con artista y categoría activos y vista previa), máximo **12 por página**; la paginación y el conteo se hacen en la base de datos.
+- **Búsqueda** por nombre sin distinguir mayúsculas ni tildes ("arbol" encuentra "Árbol").
+- **Filtros combinables** con la búsqueda: categoría, artista y rango de precio. El precio se compara con el "Desde" de la tarjeta (la variante más barata) e incluye ambos extremos. Precio negativo o mínimo mayor que el máximo → 400.
+- Sin coincidencias responde 200 con lista vacía.
+- Detalle por slug con sus variantes y la URL de la vista previa (`woff2` en el bucket público `fuentes-previews`).
 
 | Método | Ruta | Acceso | Descripción |
 |---|---|---|---|
-| GET | `/api/catalogo/tipografias?q=&page=0&size=12` | Autenticado | Listado |
+| GET | `/api/catalogo/tipografias?q=&categoriaId=&artistaId=&precioMin=&precioMax=&page=0&size=12` | Autenticado | Listado filtrado |
+| GET | `/api/catalogo/filtros` | Autenticado | Categorías y artistas con fuentes publicadas, y precio mínimo y máximo |
 | GET | `/api/catalogo/tipografias/{slug}` | Autenticado | Detalle con variantes |
 
 ### Administración de tipografías
@@ -219,7 +225,7 @@ Como Hibernate solo valida el esquema, cada requisito que cambia tablas trae un 
 | 5 | `foto_perfil_postgresql.sql` | RF-05 |
 | 6 | `sesion_token_postgresql.sql` | RF-02 |
 | 7 | `inactividad_postgresql.sql` | RF-06 |
-| 8 | `tratamiento_datos_postgresql.sql` | RF-07 |
+| 8 | `tratamiento_datos_postgresql.sql` | RNF-01 |
 
 ```powershell
 psql -U juan_admin -d tipografia_tipica_santander -f src/main/resources/db/tratamiento_datos_postgresql.sql

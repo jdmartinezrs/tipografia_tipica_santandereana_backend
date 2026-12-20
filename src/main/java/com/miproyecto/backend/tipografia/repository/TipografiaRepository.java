@@ -54,19 +54,44 @@ public interface TipografiaRepository extends JpaRepository<Tipografia, Long> {
         Long getTotalVariantes();
     }
 
+    /** RF-07 RN-2 · Fuentes visibles en el catálogo: publicadas, artista y categoría activos, con vista previa. */
+    String CATALOGO_VISIBLE = "t.estado='PUBLICADA' and a.estado='ACTIVO' and c.estado='ACTIVA' " +
+            "and exists (select 1 from variante pv where pv.tipografia_id=t.tipografia_id and pv.preview_url is not null) ";
+    /** RF-07 RN-3 a RN-5 · Búsqueda sin tildes y filtros combinables; el precio se compara con el "desde" de la fuente. */
+    String CATALOGO_FILTROS =
+            "and (cast(:q as text) is null or translate(lower(t.nombre), 'áéíóúüñàèìòù', 'aeiouunaeiou') like concat('%', cast(:q as text), '%') escape '\\') " +
+            "and (cast(:categoriaId as bigint) is null or t.categoria_id = cast(:categoriaId as bigint)) " +
+            "and (cast(:artistaId as bigint) is null or t.artista_id = cast(:artistaId as bigint)) " +
+            "and (cast(:precioMin as numeric) is null or (select min(pm.precio) from variante pm where pm.tipografia_id=t.tipografia_id) >= cast(:precioMin as numeric)) " +
+            "and (cast(:precioMax as numeric) is null or (select min(px.precio) from variante px where px.tipografia_id=t.tipografia_id) <= cast(:precioMax as numeric)) ";
+    String CATALOGO_FROM = "from tipografia t join artista a on a.artista_id=t.artista_id join categoria c on c.categoria_id=t.categoria_id ";
+
     @Query(value = "select t.tipografia_id as id, t.nombre as nombre, t.slug as slug, a.nombre as artista, c.nombre as categoria, " +
             "min(v.precio) as precioDesde, " +
             "(select vp.preview_url from variante vp join peso pp on pp.peso_id=vp.peso_id where vp.tipografia_id=t.tipografia_id and vp.preview_url is not null " +
             "order by case when vp.estilo='NORMAL' and pp.grosor=400 then 0 when vp.estilo='NORMAL' then 1 else 2 end, abs(pp.grosor-400), vp.variante_id limit 1) as previewUrl, " +
             "count(distinct v.variante_id) as totalVariantes " +
-            "from tipografia t join artista a on a.artista_id=t.artista_id join categoria c on c.categoria_id=t.categoria_id " +
-            "join variante v on v.tipografia_id=t.tipografia_id " +
-            "where t.estado='PUBLICADA' and a.estado='ACTIVO' and c.estado='ACTIVA' and exists (select 1 from variante pv where pv.tipografia_id=t.tipografia_id and pv.preview_url is not null) " +
-            "and (:q is null or lower(t.nombre) like concat('%', :q, '%') escape '\\') " +
+            CATALOGO_FROM + "join variante v on v.tipografia_id=t.tipografia_id " +
+            "where " + CATALOGO_VISIBLE + CATALOGO_FILTROS +
             "group by t.tipografia_id, t.nombre, t.slug, a.nombre, c.nombre",
-            countQuery = "select count(t.tipografia_id) from tipografia t join artista a on a.artista_id=t.artista_id join categoria c on c.categoria_id=t.categoria_id " +
-                    "where t.estado='PUBLICADA' and a.estado='ACTIVO' and c.estado='ACTIVA' and exists (select 1 from variante v where v.tipografia_id=t.tipografia_id and v.preview_url is not null) " +
-                    "and (:q is null or lower(t.nombre) like concat('%', :q, '%') escape '\\')",
+            countQuery = "select count(t.tipografia_id) " + CATALOGO_FROM + "where " + CATALOGO_VISIBLE + CATALOGO_FILTROS,
             nativeQuery = true)
-    Page<CatalogoListado> buscarCatalogo(@Param("q") String q, Pageable pageable);
+    Page<CatalogoListado> buscarCatalogo(@Param("q") String q, @Param("categoriaId") Long categoriaId, @Param("artistaId") Long artistaId,
+            @Param("precioMin") java.math.BigDecimal precioMin, @Param("precioMax") java.math.BigDecimal precioMax, Pageable pageable);
+
+    interface OpcionFiltro { Long getId(); String getNombre(); }
+    interface RangoPrecio { java.math.BigDecimal getMinimo(); java.math.BigDecimal getMaximo(); }
+
+    @Query(value = "select distinct c.categoria_id as id, c.nombre as nombre " + CATALOGO_FROM + "where " + CATALOGO_VISIBLE + "order by c.nombre",
+            nativeQuery = true)
+    List<OpcionFiltro> categoriasDelCatalogo();
+
+    @Query(value = "select distinct a.artista_id as id, a.nombre as nombre " + CATALOGO_FROM + "where " + CATALOGO_VISIBLE + "order by a.nombre",
+            nativeQuery = true)
+    List<OpcionFiltro> artistasDelCatalogo();
+
+    @Query(value = "select min(x.desde) as minimo, max(x.desde) as maximo from (select min(v.precio) as desde " + CATALOGO_FROM +
+            "join variante v on v.tipografia_id=t.tipografia_id where " + CATALOGO_VISIBLE + "group by t.tipografia_id) x",
+            nativeQuery = true)
+    RangoPrecio rangoPrecioDelCatalogo();
 }

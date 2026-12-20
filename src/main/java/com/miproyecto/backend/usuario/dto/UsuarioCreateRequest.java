@@ -20,9 +20,9 @@ public record UsuarioCreateRequest(
         @Size(max = 20) String telefono,
         /** Obligatoria en el registro público (RF-04); el administrador puede seguir usando ciudadId. */
         @Valid UbicacionRequest ubicacion,
-        /** RF-07 RN-1 · Autorización obligatoria del tratamiento de datos en el registro público. */
+        /** RNF-01 RN-1 · Autorización obligatoria del tratamiento de datos en el registro público. */
         Boolean aceptaTratamiento,
-        /** RF-07 RN-6 · Autorización opcional para novedades y promociones. */
+        /** RNF-01 RN-6 · Autorización opcional para novedades y promociones. */
         Boolean aceptaMarketing) {
     /** Compatibilidad: solicitud sin autorizaciones (la crea un administrador). */
     public UsuarioCreateRequest(String nombre, String apellidos, String username, String email, String password,

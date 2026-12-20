@@ -27,7 +27,7 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 
     @EntityGraph(attributePaths = "ciudad")
     Page<Usuario> findAllBy(Pageable pageable);
-    /** RF-07 RN-9 · Con compras o descargas la cuenta se anonimiza en vez de borrarse. */
+    /** RNF-01 RN-9 · Con compras o descargas la cuenta se anonimiza en vez de borrarse. */
     @org.springframework.data.jpa.repository.Query("select count(c) > 0 from Compra c where c.usuario.usuarioId = :id")
     boolean tieneCompras(Long id);
     @org.springframework.data.jpa.repository.Query("select count(d) > 0 from Descarga d where d.usuario.usuarioId = :id")
