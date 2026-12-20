@@ -13,6 +13,8 @@ public class RefreshToken {
     @Column(name = "fecha_expiracion", nullable = false) private OffsetDateTime fechaExpiracion;
     @Column(name = "revocado", nullable = false) private boolean revocado;
     @Column(name = "fecha_creacion", nullable = false) private OffsetDateTime fechaCreacion;
+    /** RF-02 · Sesión a la que pertenece; se conserva al rotar y va en el claim "sid" del token de acceso. */
+    @Column(name = "sesion_id") private java.util.UUID sesionId;
     public Long getId() { return id; }
     public Usuario getUsuario() { return usuario; }
     public void setUsuario(Usuario usuario) { this.usuario = usuario; }
@@ -24,4 +26,6 @@ public class RefreshToken {
     public void setRevocado(boolean revocado) { this.revocado = revocado; }
     public OffsetDateTime getFechaCreacion() { return fechaCreacion; }
     public void setFechaCreacion(OffsetDateTime fechaCreacion) { this.fechaCreacion = fechaCreacion; }
+    public java.util.UUID getSesionId() { return sesionId; }
+    public void setSesionId(java.util.UUID sesionId) { this.sesionId = sesionId; }
 }

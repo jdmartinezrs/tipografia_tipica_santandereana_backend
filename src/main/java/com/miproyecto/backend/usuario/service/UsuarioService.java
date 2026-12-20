@@ -5,6 +5,7 @@ import com.miproyecto.backend.ciudad.repository.CiudadRepository;
 import com.miproyecto.backend.notificacion.EmailService;
 import com.miproyecto.backend.ubicacion.service.UbicacionService;
 import com.miproyecto.backend.usuario.dto.*;
+import com.miproyecto.backend.auth.repository.RefreshTokenRepository;
 import com.miproyecto.backend.usuario.foto.AvatarStorage;
 import com.miproyecto.backend.usuario.model.Usuario;
 import com.miproyecto.backend.usuario.repository.UsuarioRepository;
@@ -29,14 +30,16 @@ public class UsuarioService {
     private final UbicacionService ubicacionService;
     private final EmailService emailService;
     private final AvatarStorage avatares;
+    private final RefreshTokenRepository refreshRepository;
     public static final String MENSAJE_CORREO_EN_USO = "El correo ya está registrado por otro usuario.";
     public static final String MENSAJE_PASSWORD_REQUERIDA = "Para cambiar el correo ingresa tu contraseña actual.";
     public static final String MENSAJE_UBICACION_REQUERIDA = "Selecciona tu país, departamento y ciudad.";
     public static final String MENSAJE_PASSWORD_INVALIDA = "La contraseña actual no es válida.";
     public UsuarioService(UsuarioRepository repository, CiudadRepository ciudadRepository, PasswordEncoder passwordEncoder,
-            UbicacionService ubicacionService, EmailService emailService, AvatarStorage avatares) {
+            UbicacionService ubicacionService, EmailService emailService, AvatarStorage avatares, RefreshTokenRepository refreshRepository) {
         this.repository = repository; this.ciudadRepository = ciudadRepository; this.passwordEncoder = passwordEncoder;
         this.ubicacionService = ubicacionService; this.emailService = emailService; this.avatares = avatares;
+        this.refreshRepository = refreshRepository;
     }
     public Page<UsuarioResponse> listar(Pageable pageable) { return repository.findAllBy(pageable).map(this::aRespuesta); }
     public UsuarioResponse obtener(Long id) { return aRespuesta(buscar(id)); }
@@ -130,10 +133,12 @@ public class UsuarioService {
         if (!passwordEncoder.matches(r.passwordActual(), u.getPasswordHash()))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La contraseña actual no es válida");
         u.setPasswordHash(passwordEncoder.encode(r.passwordNueva())); repository.save(u);
+        refreshRepository.revokeAllByUsuarioId(u.getUsuarioId());          // RF-02 RN-4: cierra las sesiones abiertas
     }
     @Transactional public void cambiarBloqueo(Long id, boolean bloqueado) {
         Usuario u = buscar(id); u.setBloqueadoHasta(bloqueado ? OffsetDateTime.now().plusYears(100) : null);
         if (!bloqueado) u.setIntentosFallidos((short) 0); repository.save(u);
+        if (bloqueado) refreshRepository.revokeAllByUsuarioId(u.getUsuarioId());   // RF-02 RN-4: lo saca de inmediato
     }
     @Transactional public void eliminar(Long id) {
         Usuario u = repository.findById(id).orElseThrow(this::notFound);

@@ -29,6 +29,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 class AdminEndpointSecurityTest {
     @Autowired MockMvc mvc;
     @MockitoBean UserDetailsService userDetailsService;
+    @MockitoBean com.miproyecto.backend.auth.repository.RefreshTokenRepository refreshTokenRepository;
     @MockitoBean FontUploadService fontUploadService;
     @MockitoBean TipografiaAdminService tipografiaAdminService;
 

@@ -38,7 +38,7 @@ class FotoPerfilServiceTest {
 
     @BeforeEach void setup() {
         UsuarioService usuarios = new UsuarioService(repository, mock(CiudadRepository.class), mock(PasswordEncoder.class),
-                mock(UbicacionService.class), mock(EmailService.class), avatares);
+                mock(UbicacionService.class), mock(EmailService.class), avatares, mock(com.miproyecto.backend.auth.repository.RefreshTokenRepository.class));
         service = new FotoPerfilService(repository, usuarios, avatares);
         ana = new Usuario(); ana.setUsuarioId(5L); ana.setUsername("ana"); ana.setNombre("Ana"); ana.setEmail("ana@correo.com");
         ana.setRol(Usuario.Rol.CLIENTE);

@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 class SecurityAuthorizationTest {
     @Autowired MockMvc mvc;
     @MockitoBean UserDetailsService userDetailsService;
+    @MockitoBean com.miproyecto.backend.auth.repository.RefreshTokenRepository refreshTokenRepository;
 
     @RestController
     static class ProbeController {

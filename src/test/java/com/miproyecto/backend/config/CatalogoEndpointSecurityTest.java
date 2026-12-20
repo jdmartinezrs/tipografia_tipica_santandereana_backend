@@ -26,6 +26,7 @@ import org.springframework.test.web.servlet.MockMvc;
 class CatalogoEndpointSecurityTest {
     @Autowired MockMvc mvc;
     @MockitoBean UserDetailsService userDetailsService;
+    @MockitoBean com.miproyecto.backend.auth.repository.RefreshTokenRepository refreshTokenRepository;
     @MockitoBean CatalogoService catalogoService;
 
     @Test void sinTokenEs401YRolesClienteYAdminPuedenLeerAmbasRutas() throws Exception {

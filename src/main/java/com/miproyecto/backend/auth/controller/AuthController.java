@@ -15,7 +15,10 @@ public class AuthController {
     private final AuthService service;
     private final UsuarioRepository usuarioRepository;
     public AuthController(AuthService service, UsuarioRepository usuarioRepository) { this.service = service; this.usuarioRepository = usuarioRepository; }
-    @PostMapping("/login") public TokenResponse login(@Valid @RequestBody LoginRequest r) { return service.login(r.username(), r.password()); }
+    /** La IP limita los fallos por conexión (RF-02 RN-11). Detrás de un proxy, configurar server.forward-headers-strategy. */
+    @PostMapping("/login") public TokenResponse login(@Valid @RequestBody LoginRequest r, jakarta.servlet.http.HttpServletRequest request) {
+        return service.login(r.username(), r.password(), request.getRemoteAddr());
+    }
     @PostMapping("/refresh") public TokenResponse refresh(@Valid @RequestBody RefreshRequest r) { return service.refresh(r.refreshToken()); }
     @PostMapping("/logout") public ResponseEntity<Void> logout(@Valid @RequestBody RefreshRequest r) { service.logout(r.refreshToken()); return ResponseEntity.noContent().build(); }
     @PostMapping("/logout-all") public ResponseEntity<Void> logoutAll(Authentication auth) {

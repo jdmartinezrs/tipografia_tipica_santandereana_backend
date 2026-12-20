@@ -13,6 +13,10 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     boolean existsByUsernameIgnoreCaseAndUsuarioIdNot(String username, Long usuarioId);
     boolean existsByEmailIgnoreCaseAndUsuarioIdNot(String email, Long usuarioId);
     Optional<Usuario> findByUsernameIgnoreCase(String username);
+    /** RF-02 · Bloqueo de fila para contar los intentos de login simultáneos sin perder ninguno. */
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Query("select u from Usuario u where lower(u.username) = lower(:username)")
+    Optional<Usuario> findForUpdateByUsername(@org.springframework.data.repository.query.Param("username") String username);
     Optional<Usuario> findByEmailIgnoreCase(String email);
 
     @EntityGraph(attributePaths = {"ciudad", "ciudad.departamento", "ciudad.departamento.pais"})
