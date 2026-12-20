@@ -15,6 +15,8 @@ public class RefreshToken {
     @Column(name = "fecha_creacion", nullable = false) private OffsetDateTime fechaCreacion;
     /** RF-02 · Sesión a la que pertenece; se conserva al rotar y va en el claim "sid" del token de acceso. */
     @Column(name = "sesion_id") private java.util.UUID sesionId;
+    /** RF-06 · Última petición autenticada de la sesión; null = fecha de creación. */
+    @Column(name = "ultima_actividad") private OffsetDateTime ultimaActividad;
     public Long getId() { return id; }
     public Usuario getUsuario() { return usuario; }
     public void setUsuario(Usuario usuario) { this.usuario = usuario; }
@@ -28,4 +30,8 @@ public class RefreshToken {
     public void setFechaCreacion(OffsetDateTime fechaCreacion) { this.fechaCreacion = fechaCreacion; }
     public java.util.UUID getSesionId() { return sesionId; }
     public void setSesionId(java.util.UUID sesionId) { this.sesionId = sesionId; }
+    public OffsetDateTime getUltimaActividad() { return ultimaActividad; }
+    public void setUltimaActividad(OffsetDateTime ultimaActividad) { this.ultimaActividad = ultimaActividad; }
+    /** RF-06 · Momento desde el que se mide la inactividad. */
+    public OffsetDateTime actividadEfectiva() { return ultimaActividad != null ? ultimaActividad : fechaCreacion; }
 }

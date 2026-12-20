@@ -48,11 +48,12 @@ public class SecurityConfig {
     }
     @Bean public JwtEncoder jwtEncoder(SecretKey key) { return new NimbusJwtEncoder(new ImmutableSecret<>(key)); }
     /** RF-02: firma, vigencia, emisor y sesión activa (CA-3: cerrar sesión invalida el token de acceso). */
-    @Bean public JwtDecoder jwtDecoder(SecretKey key, com.miproyecto.backend.auth.repository.RefreshTokenRepository refreshRepository) {
+    @Bean public JwtDecoder jwtDecoder(SecretKey key, com.miproyecto.backend.auth.repository.RefreshTokenRepository refreshRepository,
+            @Value("${app.auth.idle-minutes:15}") long idleMinutes) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
         decoder.setJwtValidator(new org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator<>(
                 JwtValidators.createDefaultWithIssuer("tipografia-api"),
-                new com.miproyecto.backend.auth.security.SesionActivaValidator(refreshRepository)));
+                new com.miproyecto.backend.auth.security.SesionActivaValidator(refreshRepository, java.time.Duration.ofMinutes(idleMinutes))));
         return decoder;
     }
     @Bean public JwtAuthenticationConverter jwtAuthenticationConverter() {
@@ -68,7 +69,7 @@ public class SecurityConfig {
             .exceptionHandling(e -> e.authenticationEntryPoint(entry).accessDeniedHandler(denied))
             .authorizeHttpRequests(a -> a
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                .requestMatchers("/api/auth/logout-all").authenticated()
+                .requestMatchers("/api/auth/logout-all", "/api/auth/actividad").authenticated()
                 .requestMatchers("/api/auth/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/ubicaciones/**").permitAll()
                 .requestMatchers("/api/catalogo/**").authenticated()
