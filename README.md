@@ -64,11 +64,12 @@ Cada requisito se desarrolla con su spec en `docs/specs/` (primero la spec, lueg
 | RF-03 · Recuperación de contraseña por correo | En `develop` | [RF-03](docs/specs/RF-03-recuperacion-password.md) |
 | RF-04 · Edición de perfil y ubicación | En `develop` | [RF-04](docs/specs/RF-04-edicion-perfil-cliente.md) |
 | RF-05 · Foto de perfil | En `develop` | [RF-05](docs/specs/RF-05-foto-perfil.md) |
+| RF-06 · Cierre de sesión por inactividad | En `develop` | [RF-06](docs/specs/RF-06-cierre-inactividad.md) |
 | Registro, usuarios, catálogo y administración de tipografías | En `develop` (anteriores a las specs) | — |
 
 ### RF-02 · Autenticación y bloqueo por intentos fallidos
 
-- Inicio de sesión con usuario y contraseña; responde un token de acceso JWT de **15 min** y un token de renovación de **7 días** que rota en cada uso.
+- Inicio de sesión con usuario y contraseña; responde un token de acceso JWT de **15 min** y un token de renovación que rota en cada uso y dura como máximo **12 horas** (RF-06).
 - **Cerrar sesión invalida el token de acceso de inmediato**: cada token lleva el id de su sesión (`sid`) y se comprueba en cada petición.
 - **Bloqueo:** el 5.º fallo seguido bloquea la cuenta 1 minuto; al vencer, el contador vuelve a 0.
 - **Contra ataques:** mensaje único "Usuario o contraseña incorrectos." (no revela qué usuarios existen), máximo 20 fallos por IP en 15 min (429), contador con bloqueo de fila, y cierre de todas las sesiones al cambiar la contraseña, al restablecerla o al ser bloqueado por un administrador. Reutilizar un token de renovación ya usado cierra todas las sesiones.
@@ -80,7 +81,7 @@ Cada requisito se desarrolla con su spec en `docs/specs/` (primero la spec, lueg
 | POST | `/api/auth/logout` | `{refreshToken}` → cierra esa sesión (204) |
 | POST | `/api/auth/logout-all` | Cierra todas las sesiones del usuario autenticado (204) |
 
-Configuración: `JWT_SECRET` (obligatoria, mínimo 32 bytes), `JWT_ACCESS_MINUTES`, `JWT_REFRESH_DAYS`, `AUTH_MAX_FAILED_ATTEMPTS`, `AUTH_LOCK_MINUTES`, `AUTH_IP_MAX_FAILURES`, `AUTH_IP_WINDOW_MINUTES`. Script: `sesion_token_postgresql.sql`. Detrás de un proxy, configura `server.forward-headers-strategy=native` para que el límite por IP use la IP real.
+Configuración: `JWT_SECRET` (obligatoria, mínimo 32 bytes), `JWT_ACCESS_MINUTES`, `JWT_REFRESH_HOURS`, `AUTH_MAX_FAILED_ATTEMPTS`, `AUTH_LOCK_MINUTES`, `AUTH_IP_MAX_FAILURES`, `AUTH_IP_WINDOW_MINUTES`. Script: `sesion_token_postgresql.sql`. Detrás de un proxy, configura `server.forward-headers-strategy=native` para que el límite por IP use la IP real.
 
 ### RF-03 · Recuperación de contraseña
 
@@ -125,6 +126,18 @@ Configuración: `CSC_API_KEY` (clave de CountryStateCity). Script: `ubicacion_ex
 | DELETE | `/api/usuarios/me/foto` | Quita la foto |
 
 Configuración: bucket `avatares-usuarios` en Supabase (público, 2 MB, `image/jpeg` e `image/png`, sin políticas de escritura). Usa la misma `SUPABASE_SECRET_KEY`. Script: `foto_perfil_postgresql.sql`.
+
+### RF-06 · Cierre de sesión por inactividad
+
+- Cada sesión guarda su **última actividad**, que cada petición autenticada actualiza (como mucho una escritura por minuto).
+- Tras **15 minutos** sin actividad (más 30 s de margen), el token de acceso deja de valer aunque no haya vencido, y la renovación cierra la sesión con 401 "Tu sesión se cerró por inactividad. Inicia sesión de nuevo."
+- El token de renovación dura como máximo **12 horas**: pasado ese tiempo hay que iniciar sesión aunque se haya estado activo.
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| POST | `/api/auth/actividad` | Autenticado; registra actividad sin rotar tokens (204). El frontend lo usa cuando el usuario lee o hace scroll sin hacer peticiones |
+
+Configuración: `AUTH_IDLE_MINUTES` (15) y `JWT_REFRESH_HOURS` (12). Script: `inactividad_postgresql.sql`. El login y la renovación devuelven `inactividadMinutos` para que el frontend avise y cierre con el mismo tiempo. Para probarlo sin esperar, usa `app.auth.idle-minutes=2` en `application-local.properties` (aviso al minuto, cierre a los 2).
 
 ### Registro y gestión de usuarios
 
@@ -186,9 +199,10 @@ Como Hibernate solo valida el esquema, cada requisito que cambia tablas trae un 
 | 4 | `ubicacion_externa_postgresql.sql` | RF-04 |
 | 5 | `foto_perfil_postgresql.sql` | RF-05 |
 | 6 | `sesion_token_postgresql.sql` | RF-02 |
+| 7 | `inactividad_postgresql.sql` | RF-06 |
 
 ```powershell
-psql -U juan_admin -d tipografia_tipica_santander -f src/main/resources/db/sesion_token_postgresql.sql
+psql -U juan_admin -d tipografia_tipica_santander -f src/main/resources/db/inactividad_postgresql.sql
 ```
 
 ## Claves locales

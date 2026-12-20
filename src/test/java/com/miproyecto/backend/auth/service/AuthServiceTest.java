@@ -43,7 +43,8 @@ class AuthServiceTest {
         limiter = new LoginRateLimiter(20, Duration.ofMinutes(15), 5, Duration.ofMinutes(1), Clock.systemUTC());
         service = new AuthService(usuarioRepository, refreshRepository, jwtEncoder, ENCODER, limiter);
         ReflectionTestUtils.setField(service, "accessMinutes", 15L);
-        ReflectionTestUtils.setField(service, "refreshDays", 7L);
+        ReflectionTestUtils.setField(service, "refreshHours", 12L);
+        ReflectionTestUtils.setField(service, "idleMinutes", 15L);
         ReflectionTestUtils.setField(service, "maxAttempts", 5);
         ReflectionTestUtils.setField(service, "lockMinutes", 1L);
         usuario = new Usuario(); usuario.setUsuarioId(1L); usuario.setUsername("ana"); usuario.setRol(Usuario.Rol.CLIENTE);
@@ -67,6 +68,12 @@ class AuthServiceTest {
         verify(refreshRepository).save(refresh.capture());
         assertEquals(UUID.fromString(sid), refresh.getValue().getSesionId());
         assertEquals("tipografia-api", params.getValue().getClaims().getClaimAsString("iss"));
+        // RF-06: el frontend recibe el mismo tiempo de inactividad que aplica el backend
+        assertEquals(15, result.inactividadMinutos());
+        // RF-06 RN-5: la sesión dura como máximo 12 h y arranca con actividad
+        var guardado = refresh.getValue();
+        assertEquals(12, java.time.Duration.between(guardado.getFechaCreacion(), guardado.getFechaExpiracion()).toHours());
+        assertEquals(guardado.getFechaCreacion(), guardado.getUltimaActividad());
     }
 
     @Test void loginCorrectoReiniciaElContador() {
@@ -158,6 +165,29 @@ class AuthServiceTest {
         ArgumentCaptor<RefreshToken> guardado = ArgumentCaptor.forClass(RefreshToken.class);
         verify(refreshRepository, times(2)).save(guardado.capture());
         assertEquals(sid, guardado.getAllValues().get(1).getSesionId());
+    }
+
+    // RF-06 RN-4
+    @Test void refreshConSesionInactivaSeRechaza() {
+        UUID sid = UUID.randomUUID();
+        RefreshToken token = new RefreshToken(); token.setUsuario(usuario); token.setSesionId(sid);
+        token.setFechaExpiracion(OffsetDateTime.now().plusHours(5));
+        token.setUltimaActividad(OffsetDateTime.now().minusMinutes(16));
+        when(refreshRepository.findLockedByTokenHash(any())).thenReturn(Optional.of(token));
+        var ex = assertThrows(ResponseStatusException.class, () -> service.refresh("raw-token"));
+        assertEquals(401, ex.getStatusCode().value());
+        assertEquals(AuthService.MENSAJE_INACTIVIDAD, ex.getReason());
+        assertTrue(token.isRevocado());
+        verify(refreshRepository).revokeAllBySesionId(sid);
+        verify(jwtEncoder, never()).encode(any());
+    }
+
+    @Test void refreshConActividadRecienteSeRenueva() {
+        RefreshToken token = new RefreshToken(); token.setUsuario(usuario); token.setSesionId(UUID.randomUUID());
+        token.setFechaExpiracion(OffsetDateTime.now().plusHours(5));
+        token.setUltimaActividad(OffsetDateTime.now().minusMinutes(14));
+        when(refreshRepository.findLockedByTokenHash(any())).thenReturn(Optional.of(token));
+        assertNotNull(service.refresh("raw-token").accessToken());
     }
 
     @Test void reutilizacionRevocadaRevocaLasSesionesActivas() {

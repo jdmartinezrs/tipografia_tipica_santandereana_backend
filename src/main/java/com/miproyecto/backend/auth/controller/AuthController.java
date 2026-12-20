@@ -21,6 +21,8 @@ public class AuthController {
     }
     @PostMapping("/refresh") public TokenResponse refresh(@Valid @RequestBody RefreshRequest r) { return service.refresh(r.refreshToken()); }
     @PostMapping("/logout") public ResponseEntity<Void> logout(@Valid @RequestBody RefreshRequest r) { service.logout(r.refreshToken()); return ResponseEntity.noContent().build(); }
+    /** RF-06 RN-6 · El usuario interactúa sin hacer peticiones: la autenticación ya registra la actividad. */
+    @PostMapping("/actividad") public ResponseEntity<Void> actividad() { return ResponseEntity.noContent().build(); }
     @PostMapping("/logout-all") public ResponseEntity<Void> logoutAll(Authentication auth) {
         Long id = usuarioRepository.findByUsernameIgnoreCase(auth.getName()).orElseThrow().getUsuarioId();
         service.logoutAll(id); return ResponseEntity.noContent().build();

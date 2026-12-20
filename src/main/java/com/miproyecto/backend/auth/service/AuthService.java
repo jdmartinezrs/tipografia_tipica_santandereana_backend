@@ -29,6 +29,7 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class AuthService {
     public static final String MENSAJE_CREDENCIALES = "Usuario o contraseña incorrectos.";
+    public static final String MENSAJE_INACTIVIDAD = "Tu sesión se cerró por inactividad. Inicia sesión de nuevo.";
     public static final String MENSAJE_INACTIVA = "La cuenta está inactiva. Contacta al administrador.";
     private final UsuarioRepository usuarioRepository;
     private final RefreshTokenRepository refreshRepository;
@@ -39,7 +40,8 @@ public class AuthService {
     private final String hashFicticio;
     private final SecureRandom secureRandom = new SecureRandom();
     @Value("${app.jwt.access-token-minutes:15}") private long accessMinutes;
-    @Value("${app.jwt.refresh-token-days:7}") private long refreshDays;
+    @Value("${app.jwt.refresh-token-hours:12}") private long refreshHours;
+    @Value("${app.auth.idle-minutes:15}") private long idleMinutes;
     @Value("${app.auth.max-failed-attempts:5}") private int maxAttempts;
     @Value("${app.auth.lock-minutes:1}") private long lockMinutes;
     public AuthService(UsuarioRepository usuarioRepository, RefreshTokenRepository refreshRepository, JwtEncoder jwtEncoder,
@@ -93,6 +95,13 @@ public class AuthService {
             token.setRevocado(true); refreshRepository.save(token);
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Refresh token expirado");
         }
+        // RF-06 RN-4: una sesión inactiva no se renueva; se cierra.
+        if (token.actividadEfectiva() != null && token.actividadEfectiva()
+                .isBefore(OffsetDateTime.now().minusMinutes(idleMinutes).minus(SesionActivaValidator.MARGEN))) {
+            token.setRevocado(true); refreshRepository.save(token);
+            if (token.getSesionId() != null) refreshRepository.revokeAllBySesionId(token.getSesionId());
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, MENSAJE_INACTIVIDAD);
+        }
         token.setRevocado(true); refreshRepository.save(token);
         return emitir(usuario, token.getSesionId() != null ? token.getSesionId() : UUID.randomUUID());   // RN-2
     }
@@ -132,10 +141,11 @@ public class AuthService {
         byte[] random = new byte[64]; secureRandom.nextBytes(random);
         String refresh = Base64.getUrlEncoder().withoutPadding().encodeToString(random);
         RefreshToken entity = new RefreshToken(); entity.setUsuario(usuario); entity.setTokenHash(sha256(refresh));
-        entity.setFechaCreacion(now); entity.setFechaExpiracion(now.plusDays(refreshDays)); entity.setRevocado(false);
+        entity.setFechaCreacion(now); entity.setFechaExpiracion(now.plusHours(refreshHours)); entity.setRevocado(false);   // RF-06 RN-5
+        entity.setUltimaActividad(now);
         entity.setSesionId(sesionId);
         refreshRepository.save(entity);
-        return new TokenResponse(access, refresh, "Bearer", accessMinutes * 60);
+        return new TokenResponse(access, refresh, "Bearer", accessMinutes * 60, idleMinutes);
     }
     private String sha256(String value) {
         try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8))); }
