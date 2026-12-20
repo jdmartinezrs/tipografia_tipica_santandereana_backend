@@ -60,7 +60,7 @@ Cada requisito se desarrolla con su spec en `docs/specs/` (primero la spec, lueg
 
 | Requisito | Estado | Spec |
 |---|---|---|
-| RF-02 · Autenticación y bloqueo por intentos fallidos | Endurecido (rama `feature/backSeguridadLogin`) | [RF-02](docs/specs/RF-02-autenticacion-bloqueo.md) |
+| RF-02 · Autenticación y bloqueo por intentos fallidos | En `develop` | [RF-02](docs/specs/RF-02-autenticacion-bloqueo.md) |
 | RF-03 · Recuperación de contraseña por correo | En `develop` | [RF-03](docs/specs/RF-03-recuperacion-password.md) |
 | RF-04 · Edición de perfil y ubicación | En `develop` | [RF-04](docs/specs/RF-04-edicion-perfil-cliente.md) |
 | RF-05 · Foto de perfil | En `develop` | [RF-05](docs/specs/RF-05-foto-perfil.md) |
