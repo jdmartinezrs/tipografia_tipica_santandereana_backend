@@ -1,6 +1,6 @@
 # RF-06 · Cierre de sesión por inactividad
 
-**Estado:** en desarrollo · **Ramas:** `feature/backInactividad`, `feature/frontInactividad`
+**Estado:** en `develop`
 
 ## Requisito
 
