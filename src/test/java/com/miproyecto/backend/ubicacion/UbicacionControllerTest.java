@@ -29,6 +29,7 @@ class UbicacionControllerTest {
     @Autowired MockMvc mvc;
     @MockitoBean UbicacionService service;
     @MockitoBean UserDetailsService userDetailsService;
+    @MockitoBean com.miproyecto.backend.auth.repository.RefreshTokenRepository refreshTokenRepository;
 
     @Test void paisesSonPublicosYCacheables() throws Exception {
         when(service.paises()).thenReturn(List.of(new PaisResponse("CO", "Colombia", "+57")));

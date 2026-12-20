@@ -17,4 +17,8 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
     @Modifying @Query("update RefreshToken t set t.revocado = true where t.usuario.usuarioId = :usuarioId and t.revocado = false")
     void revokeAllByUsuarioId(Long usuarioId);
     void deleteByFechaExpiracionBefore(OffsetDateTime fecha);
+    /** RF-02 · Una sesión está activa si conserva algún refresh token vigente sin revocar. */
+    boolean existsBySesionIdAndRevocadoFalseAndFechaExpiracionAfter(java.util.UUID sesionId, OffsetDateTime ahora);
+    @Modifying @Query("update RefreshToken t set t.revocado = true where t.sesionId = :sesionId and t.revocado = false")
+    void revokeAllBySesionId(java.util.UUID sesionId);
 }

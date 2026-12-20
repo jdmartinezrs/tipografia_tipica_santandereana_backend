@@ -29,6 +29,7 @@ class PasswordResetControllerTest {
     @Autowired MockMvc mvc;
     @MockitoBean PasswordResetService service;
     @MockitoBean UserDetailsService userDetailsService;
+    @MockitoBean com.miproyecto.backend.auth.repository.RefreshTokenRepository refreshTokenRepository;
 
     private static final String BASE = "/api/auth/password";
 
