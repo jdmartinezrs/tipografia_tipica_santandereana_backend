@@ -19,8 +19,10 @@ import org.springframework.web.multipart.MultipartFile;
 public class UsuarioController {
     private final UsuarioService service;
     private final FotoPerfilService fotoPerfilService;
-    public UsuarioController(UsuarioService service, FotoPerfilService fotoPerfilService) {
-        this.service = service; this.fotoPerfilService = fotoPerfilService;
+    private final com.miproyecto.backend.privacidad.service.PrivacidadService privacidadService;
+    public UsuarioController(UsuarioService service, FotoPerfilService fotoPerfilService,
+            com.miproyecto.backend.privacidad.service.PrivacidadService privacidadService) {
+        this.service = service; this.fotoPerfilService = fotoPerfilService; this.privacidadService = privacidadService;
     }
     @GetMapping public Page<UsuarioResponse> listar(Pageable pageable) { return service.listar(pageable); }
     @GetMapping("/me") public UsuarioResponse me(Authentication a) { return service.obtenerPorUsername(a.getName()); }
@@ -34,10 +36,13 @@ public class UsuarioController {
         service.cambiarMiPassword(a.getName(), r); return ResponseEntity.noContent().build();
     }
     @GetMapping("/{id}") public UsuarioResponse obtener(@PathVariable Long id) { return service.obtener(id); }
-    @PostMapping public ResponseEntity<UsuarioResponse> crear(@Valid @RequestBody UsuarioCreateRequest r, Authentication authentication) {
+    @PostMapping public ResponseEntity<UsuarioResponse> crear(@Valid @RequestBody UsuarioCreateRequest r, Authentication authentication,
+            jakarta.servlet.http.HttpServletRequest request) {
         boolean admin = authentication != null && authentication.isAuthenticated()
                 && authentication.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
-        return ResponseEntity.status(HttpStatus.CREATED).body(service.crear(r, admin));
+        // RF-07 · El registro guarda la prueba de la autorización del tratamiento de datos.
+        return ResponseEntity.status(HttpStatus.CREATED).body(privacidadService.registrar(r, admin,
+                com.miproyecto.backend.privacidad.controller.PrivacidadController.origen(request)));
     }
     @PutMapping("/{id}") public UsuarioResponse actualizar(@PathVariable Long id, @Valid @RequestBody UsuarioUpdateRequest r) { return service.actualizar(id, r); }
     @PutMapping("/{id}/password") public ResponseEntity<Void> cambiarPassword(@PathVariable Long id, @Valid @RequestBody CambioPasswordRequest r) {

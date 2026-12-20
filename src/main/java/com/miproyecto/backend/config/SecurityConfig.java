@@ -72,6 +72,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/auth/logout-all", "/api/auth/actividad").authenticated()
                 .requestMatchers("/api/auth/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/ubicaciones/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/privacidad/politica").permitAll()
                 .requestMatchers("/api/catalogo/**").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/tipografias", "/api/tipografias/**", "/api/artistas", "/api/artistas/**").permitAll()
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")

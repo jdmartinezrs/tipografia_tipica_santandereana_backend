@@ -65,6 +65,7 @@ Cada requisito se desarrolla con su spec en `docs/specs/` (primero la spec, lueg
 | RF-04 · Edición de perfil y ubicación | En `develop` | [RF-04](docs/specs/RF-04-edicion-perfil-cliente.md) |
 | RF-05 · Foto de perfil | En `develop` | [RF-05](docs/specs/RF-05-foto-perfil.md) |
 | RF-06 · Cierre de sesión por inactividad | En `develop` | [RF-06](docs/specs/RF-06-cierre-inactividad.md) |
+| RF-07 · Tratamiento de datos personales | En `develop` | [RF-07](docs/specs/RF-07-tratamiento-datos.md) |
 | Registro, usuarios, catálogo y administración de tipografías | En `develop` (anteriores a las specs) | — |
 
 ### RF-02 · Autenticación y bloqueo por intentos fallidos
@@ -139,6 +140,24 @@ Configuración: bucket `avatares-usuarios` en Supabase (público, 2 MB, `image/j
 
 Configuración: `AUTH_IDLE_MINUTES` (15) y `JWT_REFRESH_HOURS` (12). Script: `inactividad_postgresql.sql`. El login y la renovación devuelven `inactividadMinutos` para que el frontend avise y cierre con el mismo tiempo. Para probarlo sin esperar, usa `app.auth.idle-minutes=2` en `application-local.properties` (aviso al minuto, cierre a los 2).
 
+### RF-07 · Tratamiento de datos personales
+
+- Cumple la Ley 1581 de 2012: el registro público exige `aceptaTratamiento: true` (400 si falta). Las promociones (`MARKETING`) se activan después desde Configuración.
+- Cada aceptación o revocación queda como **prueba** en la tabla `consentimiento` (usuario, tipo, versión de la política, fecha, IP y navegador); las filas nunca se modifican.
+- Si el usuario no aceptó la versión vigente (cuentas anteriores, creadas por un administrador o tras un cambio de política), `GET /api/usuarios/me/privacidad` responde `requiereAceptar: true`.
+- **Derechos del titular:** descargar sus datos en JSON, activar o quitar las promociones y eliminar la cuenta con su contraseña. Sin compras ni descargas la cuenta se borra; con ellas se **anonimiza** y se conservan las compras.
+
+| Método | Ruta | Acceso | Descripción |
+|---|---|---|---|
+| GET | `/api/privacidad/politica` | Público | `{version, vigenteDesde}` |
+| GET | `/api/usuarios/me/privacidad` | Autenticado | Versión vigente y aceptada, `requiereAceptar`, marketing e historial |
+| POST | `/api/usuarios/me/consentimiento` | Autenticado | `{version}`; otra versión distinta de la vigente → 409 |
+| PUT | `/api/usuarios/me/marketing` | Autenticado | `{acepta}` |
+| GET | `/api/usuarios/me/datos` | Autenticado | Descarga `mis-datos.json` |
+| DELETE | `/api/usuarios/me` | Autenticado | `{password}` → elimina o anonimiza (204) |
+
+Configuración: `POLITICA_VERSION` (1.0) y `POLITICA_VIGENTE_DESDE`. Al cambiar el texto de la política, cambia la versión aquí y en `src/app/features/legal/politica.ts` del frontend. Script: `tratamiento_datos_postgresql.sql`.
+
 ### Registro y gestión de usuarios
 
 - **Registro público** de clientes: nombre, apellidos (obligatorios para Persona), username, correo, contraseña (mínimo 8 caracteres con letra y número), teléfono, tipo de cliente y ubicación. Username y correo deben ser únicos (409). La contraseña se guarda cifrada con BCrypt.
@@ -148,7 +167,7 @@ Configuración: `AUTH_IDLE_MINUTES` (15) y `JWT_REFRESH_HOURS` (12). Script: `in
 
 | Método | Ruta | Acceso | Descripción |
 |---|---|---|---|
-| POST | `/api/usuarios` | Público | Registro (201) |
+| POST | `/api/usuarios` | Público | Registro (201); exige `aceptaTratamiento` (RF-07) |
 | PUT | `/api/usuarios/me/password` | Autenticado | `{passwordActual, passwordNueva}` (204) |
 | GET | `/api/usuarios?page=&size=` | ADMIN | Lista paginada |
 | GET | `/api/usuarios/{id}` | ADMIN | Consulta |
@@ -200,9 +219,10 @@ Como Hibernate solo valida el esquema, cada requisito que cambia tablas trae un 
 | 5 | `foto_perfil_postgresql.sql` | RF-05 |
 | 6 | `sesion_token_postgresql.sql` | RF-02 |
 | 7 | `inactividad_postgresql.sql` | RF-06 |
+| 8 | `tratamiento_datos_postgresql.sql` | RF-07 |
 
 ```powershell
-psql -U juan_admin -d tipografia_tipica_santander -f src/main/resources/db/inactividad_postgresql.sql
+psql -U juan_admin -d tipografia_tipica_santander -f src/main/resources/db/tratamiento_datos_postgresql.sql
 ```
 
 ## Claves locales
