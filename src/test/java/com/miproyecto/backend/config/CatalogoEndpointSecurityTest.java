@@ -45,7 +45,8 @@ class CatalogoEndpointSecurityTest {
     }
 
     private void whenList() {
-        org.mockito.Mockito.when(catalogoService.listar(null, 0, 12))
+        org.mockito.Mockito.when(catalogoService.listar(org.mockito.ArgumentMatchers.any(CatalogoService.Filtros.class),
+                org.mockito.ArgumentMatchers.eq(0), org.mockito.ArgumentMatchers.eq(12)))
                 .thenReturn(new CatalogoListadoResponse(List.of(), 0, 12, 0, 0));
     }
 

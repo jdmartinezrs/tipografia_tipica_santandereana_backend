@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/catalogo/tipografias")
+@RequestMapping("/api/catalogo")
 public class CatalogoController {
     private final CatalogoService catalogoService;
 
@@ -18,13 +18,19 @@ public class CatalogoController {
         this.catalogoService = catalogoService;
     }
 
-    @GetMapping
+    /** RF-07 · Listado paginado (máximo 12) con búsqueda y filtros combinables. */
+    @GetMapping("/tipografias")
     public CatalogoListadoResponse listar(@RequestParam(required = false) String q,
+            @RequestParam(required = false) Long categoriaId, @RequestParam(required = false) Long artistaId,
+            @RequestParam(required = false) java.math.BigDecimal precioMin, @RequestParam(required = false) java.math.BigDecimal precioMax,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "12") int size) {
-        return catalogoService.listar(q, page, size);
+        return catalogoService.listar(new CatalogoService.Filtros(q, categoriaId, artistaId, precioMin, precioMax), page, size);
     }
 
-    @GetMapping("/{slug}")
+    @GetMapping("/filtros")
+    public com.miproyecto.backend.tipografia.dto.CatalogoFiltrosResponse filtros() { return catalogoService.filtros(); }
+
+    @GetMapping("/tipografias/{slug}")
     public CatalogoDetalleResponse detalle(@PathVariable String slug) {
         return catalogoService.detalle(slug);
     }

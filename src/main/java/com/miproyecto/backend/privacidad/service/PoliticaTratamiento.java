@@ -5,7 +5,7 @@ import java.time.LocalDate;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-/** RF-07 RN-3 · Versión vigente de la Política de tratamiento de datos personales. */
+/** RNF-01 RN-3 · Versión vigente de la Política de tratamiento de datos personales. */
 @Component
 public class PoliticaTratamiento {
     private final String version;

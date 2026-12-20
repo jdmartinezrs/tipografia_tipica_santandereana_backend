@@ -4,7 +4,7 @@ import com.miproyecto.backend.usuario.model.Usuario;
 import jakarta.persistence.*;
 import java.time.OffsetDateTime;
 
-/** RF-07 RN-2 · Prueba de una aceptación o revocación. Cada cambio es una fila nueva; nunca se modifica. */
+/** RNF-01 RN-2 · Prueba de una aceptación o revocación. Cada cambio es una fila nueva; nunca se modifica. */
 @Entity
 @Table(name = "consentimiento")
 public class Consentimiento {

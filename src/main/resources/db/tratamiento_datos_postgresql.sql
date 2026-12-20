@@ -1,4 +1,4 @@
--- RF-07 · Tratamiento de datos personales: prueba de cada autorización (filas que nunca se modifican).
+-- RNF-01 · Tratamiento de datos personales: prueba de cada autorización (filas que nunca se modifican).
 CREATE TABLE IF NOT EXISTS consentimiento (
     consentimiento_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     usuario_id        BIGINT       NOT NULL REFERENCES usuario(usuario_id) ON DELETE CASCADE,

@@ -34,7 +34,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.server.ResponseStatusException;
 
-/** RF-07 · Autorización del tratamiento de datos y derechos del titular. */
+/** RNF-01 · Autorización del tratamiento de datos y derechos del titular. */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class PrivacidadServiceTest {
