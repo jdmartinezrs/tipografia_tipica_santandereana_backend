@@ -1,6 +1,6 @@
 # RF-07 · Listado, búsqueda y filtrado de fuentes publicadas
 
-**Estado:** en desarrollo · **Ramas:** `feature/backFiltrosCatalogo`, `feature/frontFiltrosCatalogo`
+**Estado:** en `develop`
 
 ## Requisito
 
