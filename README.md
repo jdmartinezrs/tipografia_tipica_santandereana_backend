@@ -66,6 +66,7 @@ Cada requisito se desarrolla con su spec en `docs/specs/` (primero la spec, lueg
 | RF-05 · Foto de perfil | En `develop` | [RF-05](docs/specs/RF-05-foto-perfil.md) |
 | RF-06 · Cierre de sesión por inactividad | En `develop` | [RF-06](docs/specs/RF-06-cierre-inactividad.md) |
 | RF-07 · Listado, búsqueda y filtrado de fuentes | En `develop` | [RF-07](docs/specs/RF-07-catalogo-fuentes.md) |
+| RF-09 · Detalle de fuente y opciones comerciales | En rama `feature/backDetalleFuente` | [RF-09](docs/specs/RF-09-detalle-fuente.md) |
 | RNF-01 · Tratamiento de datos personales | En `develop` | [RNF-01](docs/specs/RNF-01-tratamiento-datos.md) |
 | Registro, usuarios y administración de tipografías | En `develop` (anteriores a las specs) | — |
 
@@ -183,13 +184,21 @@ Configuración: `POLITICA_VERSION` (1.0) y `POLITICA_VIGENTE_DESDE`. Al cambiar 
 - **Búsqueda** por nombre sin distinguir mayúsculas ni tildes ("arbol" encuentra "Árbol").
 - **Filtros combinables** con la búsqueda: categoría, artista y rango de precio. El precio se compara con el "Desde" de la tarjeta (la variante más barata) e incluye ambos extremos. Precio negativo o mínimo mayor que el máximo → 400.
 - Sin coincidencias responde 200 con lista vacía.
-- Detalle por slug con sus variantes y la URL de la vista previa (`woff2` en el bucket público `fuentes-previews`).
 
 | Método | Ruta | Acceso | Descripción |
 |---|---|---|---|
 | GET | `/api/catalogo/tipografias?q=&categoriaId=&artistaId=&precioMin=&precioMax=&page=0&size=12` | Autenticado | Listado filtrado |
 | GET | `/api/catalogo/filtros` | Autenticado | Categorías y artistas con fuentes publicadas, y precio mínimo y máximo |
-| GET | `/api/catalogo/tipografias/{slug}` | Autenticado | Detalle con variantes |
+
+### RF-09 · Detalle de fuente y opciones comerciales
+
+- Ficha de una fuente visible en el catálogo (si no lo es, 404): descripción, categoría, artista (país y biografía) y licencias activas con su precio extra.
+- **Pesos disponibles:** los que tienen al menos un archivo `DISPONIBLE`, con precio, formatos y la URL de la vista previa (`woff2` en el bucket público `fuentes-previews`).
+- **Familia completa:** con 2 o más pesos y `precioFamilia`, devuelve la suma de los pesos, el ahorro y su porcentaje, calculados en el servidor.
+
+| Método | Ruta | Acceso | Descripción |
+|---|---|---|---|
+| GET | `/api/catalogo/tipografias/{slug}` | Autenticado | Ficha con pesos, familia, licencias y artista |
 
 ### Administración de tipografías
 
