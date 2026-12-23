@@ -52,6 +52,6 @@ class CatalogoEndpointSecurityTest {
 
     private void whenDetail() {
         org.mockito.Mockito.when(catalogoService.detalle("slug"))
-                .thenReturn(new CatalogoDetalleResponse(1L, "Fuente", "slug", null, "Artista", "Sans", null, List.of()));
+                .thenReturn(new CatalogoDetalleResponse(1L, "Fuente", "slug", null, "Artista", null, "Sans", null, List.of(), null, List.of()));
     }
 }

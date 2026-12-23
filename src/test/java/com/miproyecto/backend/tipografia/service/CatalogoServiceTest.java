@@ -23,7 +23,9 @@ import com.miproyecto.backend.tipografia.model.Estilo;
 class CatalogoServiceTest {
     private final TipografiaRepository tipografias = org.mockito.Mockito.mock(TipografiaRepository.class);
     private final VarianteRepository variantes = org.mockito.Mockito.mock(VarianteRepository.class);
-    private final CatalogoService service = new CatalogoService(tipografias, variantes);
+    private final CatalogoService service = new CatalogoService(tipografias, variantes,
+            org.mockito.Mockito.mock(com.miproyecto.backend.tipografia.repository.FontFileRepository.class),
+            org.mockito.Mockito.mock(com.miproyecto.backend.licencia.repository.LicenciaRepository.class));
 
     @Test void listaSoloLoQueDevuelveLaConsultaPublicadaYMapeaResultados() {
         var publicItem = row(1L, "Árbol", "arbol", Tipografia.Estado.PUBLICADA, "https://previews/arbol.webp");

@@ -1,12 +1,22 @@
 package com.miproyecto.backend.tipografia.service;
 
+import com.miproyecto.backend.artista.model.Artista;
+import com.miproyecto.backend.categoria.model.Categoria;
+import com.miproyecto.backend.licencia.model.Licencia;
+import com.miproyecto.backend.licencia.repository.LicenciaRepository;
 import com.miproyecto.backend.tipografia.dto.CatalogoDetalleResponse;
 import com.miproyecto.backend.tipografia.dto.CatalogoFiltrosResponse;
 import com.miproyecto.backend.tipografia.dto.CatalogoListadoResponse;
-import java.math.BigDecimal;
+import com.miproyecto.backend.tipografia.model.Estilo;
+import com.miproyecto.backend.tipografia.model.FontFile;
 import com.miproyecto.backend.tipografia.model.Tipografia;
+import com.miproyecto.backend.tipografia.model.Variante;
+import com.miproyecto.backend.tipografia.repository.FontFileRepository;
 import com.miproyecto.backend.tipografia.repository.TipografiaRepository;
 import com.miproyecto.backend.tipografia.repository.VarianteRepository;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -24,10 +34,15 @@ public class CatalogoService {
     public static final int MAX_PAGE_SIZE = 12;
     private final TipografiaRepository tipografias;
     private final VarianteRepository variantes;
+    private final FontFileRepository archivos;
+    private final LicenciaRepository licencias;
 
-    public CatalogoService(TipografiaRepository tipografias, VarianteRepository variantes) {
+    public CatalogoService(TipografiaRepository tipografias, VarianteRepository variantes,
+            FontFileRepository archivos, LicenciaRepository licencias) {
         this.tipografias = tipografias;
         this.variantes = variantes;
+        this.archivos = archivos;
+        this.licencias = licencias;
     }
 
     /** RF-07 RN-4 · Filtros opcionales y combinables del catálogo. */
@@ -57,15 +72,51 @@ public class CatalogoService {
         return new CatalogoListadoResponse(items, result.getNumber(), result.getSize(), result.getTotalElements(), result.getTotalPages());
     }
 
+    /** RF-09 · Ficha de una fuente visible en el catálogo: pesos disponibles, oferta de familia y licencias. */
     public CatalogoDetalleResponse detalle(String slug) {
         Tipografia tipografia = tipografias.findBySlugAndEstado(slug, Tipografia.Estado.PUBLICADA)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        var detalleVariantes = variantes.findCatalogoDetailByTipografiaId(tipografia.getTipografiaId()).stream()
+                .filter(t -> t.getArtista().getEstado() == Artista.Estado.ACTIVO
+                        && t.getCategoria().getEstado() == Categoria.Estado.ACTIVA)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No encontramos esta fuente"));
+        List<Variante> todas = variantes.findCatalogoDetailByTipografiaId(tipografia.getTipografiaId());
+        Map<Long, List<String>> formatos = formatosDisponibles(todas);
+        List<CatalogoDetalleResponse.Variante> disponibles = todas.stream()
+                .filter(v -> formatos.containsKey(v.getVarianteId()))
+                .sorted(Comparator.comparing((Variante v) -> v.getPeso().getGrosor())
+                        .thenComparing(v -> v.getEstilo() == Estilo.NORMAL ? 0 : 1))
                 .map(v -> new CatalogoDetalleResponse.Variante(v.getVarianteId(), v.getPeso().getNombre(),
-                        v.getPeso().getGrosor(), v.getEstilo().name(), v.getPrecio(), v.getPreviewUrl())).toList();
+                        v.getPeso().getGrosor(), v.getEstilo().name(), v.getPrecio(), v.getPreviewUrl(),
+                        formatos.get(v.getVarianteId()))).toList();
+        Artista artista = tipografia.getArtista();
         return new CatalogoDetalleResponse(tipografia.getTipografiaId(), tipografia.getNombre(), tipografia.getSlug(),
-                tipografia.getDescripcion(), tipografia.getArtista().getNombre(), tipografia.getCategoria().getNombre(),
-                tipografia.getPrecioFamilia(), detalleVariantes);
+                tipografia.getDescripcion(), artista.getNombre(),
+                new CatalogoDetalleResponse.ArtistaInfo(artista.getArtistaId(), artista.getNombre(), artista.getPais(),
+                        artista.getBiografia(), artista.getFotoUrl()),
+                tipografia.getCategoria().getNombre(), tipografia.getPrecioFamilia(), disponibles,
+                familia(tipografia.getPrecioFamilia(), disponibles),
+                licencias.findAllByEstadoOrderByPrecioExtraAscLicenciaIdAsc(Licencia.Estado.ACTIVA).stream()
+                        .map(l -> new CatalogoDetalleResponse.LicenciaOpcion(l.getLicenciaId(), l.getTipo().name(),
+                                l.getDescripcion(), l.getPrecioExtra())).toList());
+    }
+
+    /** RF-09 RN-2 · Formatos con archivo disponible, por variante. */
+    private Map<Long, List<String>> formatosDisponibles(List<Variante> todas) {
+        if (todas.isEmpty()) return Map.of();
+        return archivos.findAllByVariante_VarianteIdInAndEstado(todas.stream().map(Variante::getVarianteId).toList(),
+                        FontFile.Estado.DISPONIBLE).stream()
+                .sorted(Comparator.comparing(FontFile::getFormato))
+                .collect(Collectors.groupingBy(f -> f.getVariante().getVarianteId(),
+                        Collectors.mapping(f -> f.getFormato().name(), Collectors.toList())));
+    }
+
+    /** RF-09 RN-5 y RN-6 · El porcentaje se redondea hacia abajo para no prometer más ahorro del real. */
+    private static CatalogoDetalleResponse.Familia familia(BigDecimal precio, List<CatalogoDetalleResponse.Variante> disponibles) {
+        if (precio == null || disponibles.size() < 2) return null;
+        BigDecimal suma = disponibles.stream().map(CatalogoDetalleResponse.Variante::precio).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal ahorro = suma.subtract(precio).max(BigDecimal.ZERO);
+        int porcentaje = ahorro.signum() == 0 ? 0
+                : ahorro.multiply(BigDecimal.valueOf(100)).divide(suma, 0, RoundingMode.DOWN).intValue();
+        return new CatalogoDetalleResponse.Familia(precio, suma, ahorro, porcentaje);
     }
 
     /** RF-07 RN-6 · Categorías, artistas y rango de precios de las fuentes publicadas. */
