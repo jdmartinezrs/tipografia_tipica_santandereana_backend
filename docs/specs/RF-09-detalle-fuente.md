@@ -1,6 +1,6 @@
 # RF-09 · Detalle de fuente y opciones comerciales
 
-**Estado:** en desarrollo · **Ramas:** `feature/backDetalleFuente`, `feature/frontDetalleFuente`
+**Estado:** en `develop`
 
 ## Requisito
 
