@@ -67,6 +67,7 @@ Cada requisito se desarrolla con su spec en `docs/specs/` (primero la spec, lueg
 | RF-06 · Cierre de sesión por inactividad | En `develop` | [RF-06](docs/specs/RF-06-cierre-inactividad.md) |
 | RF-07 · Listado, búsqueda y filtrado de fuentes | En `develop` | [RF-07](docs/specs/RF-07-catalogo-fuentes.md) |
 | RF-09 · Detalle de fuente y opciones comerciales | En `develop` | [RF-09](docs/specs/RF-09-detalle-fuente.md) |
+| RF-10 · Perfil público del artista | En rama `feature/backPerfilArtista` | [RF-10](docs/specs/RF-10-perfil-artista.md) |
 | RNF-01 · Tratamiento de datos personales | En `develop` | [RNF-01](docs/specs/RNF-01-tratamiento-datos.md) |
 | Registro, usuarios y administración de tipografías | En `develop` (anteriores a las specs) | — |
 
@@ -200,6 +201,23 @@ Configuración: `POLITICA_VERSION` (1.0) y `POLITICA_VIGENTE_DESDE`. Al cambiar 
 |---|---|---|---|
 | GET | `/api/catalogo/tipografias/{slug}` | Autenticado | Ficha con pesos, familia, licencias y artista |
 
+### RF-10 · Perfil público del artista
+
+- **Perfil:** nombre, país, biografía y foto de un artista activo (si está inactivo o no existe, 404). Sus fuentes se piden al catálogo con `artistaId`; cada fuente del listado incluye ahora ese dato para enlazar al perfil.
+- **Administración:** listado paginado con búsqueda sin tildes y cantidad de fuentes; crear, editar, activar y desactivar. Desactivar oculta el perfil y sus fuentes del catálogo, sin borrar nada.
+- **Foto:** opcional, JPEG o PNG verificado por su contenido, máximo 2 MB. Se guarda a 512×512 sin metadatos y con nombre aleatorio. Va en la misma petición que los datos: si no se puede guardar, no cambia nada. La foto anterior se borra después de confirmar.
+
+| Método | Ruta | Acceso | Descripción |
+|---|---|---|---|
+| GET | `/api/catalogo/artistas/{id}` | Autenticado | Perfil público |
+| GET | `/api/admin/artistas/listado?q=&page=0&size=5` | `ADMIN` | Listado |
+| GET | `/api/admin/artistas/{id}` | `ADMIN` | Datos para editar |
+| POST | `/api/admin/artistas` | `ADMIN` | Multipart: `nombre`, `pais`, `biografia`, `foto` (201) |
+| PUT | `/api/admin/artistas/{id}` | `ADMIN` | Igual; `quitarFoto=true` quita la foto |
+| PATCH | `/api/admin/artistas/{id}/estado` | `ADMIN` | `{estado: ACTIVO\|INACTIVO}` |
+
+Configuración: bucket `fotos-artistas` en Supabase (público, 2 MB, `image/jpeg` e `image/png` —no `image/jpg`, que no es un tipo válido—, sin políticas de escritura; se puede cambiar con `supabase.bucket-artistas`). Usa la misma `SUPABASE_SECRET_KEY`. No necesita script de base de datos.
+
 ### Administración de tipografías
 
 - Crear tipografías, listarlas con búsqueda, ver su detalle y publicarlas u ocultarlas.
@@ -250,7 +268,7 @@ El backend es un monolito organizado por dominio. Cada módulo sigue el flujo HT
 
 ```text
 com.miproyecto.backend
-├── artista/       CRUD de artistas
+├── artista/       CRUD, administración, foto y perfil público de artistas (RF-10)
 ├── auth/          login, tokens, sesiones, bloqueo y recuperación de contraseña (RF-02, RF-03)
 ├── categoria/     categorías de tipografías
 ├── ciudad/ departamento/ pais/   ubicación local (RF-04)
@@ -301,8 +319,8 @@ Cuerpo de ejemplo para `POST` y `PUT`:
 
 | Método | Ruta | Descripción |
 |---|---|---|
-| GET | `/api/artistas` | Lista artistas |
-| GET | `/api/artistas/{id}` | Consulta por ID |
+| GET | `/api/artistas` | Lista artistas activos |
+| GET | `/api/artistas/{id}` | Consulta un artista activo por ID |
 | POST | `/api/artistas` | Crea un artista (201) |
 | PUT | `/api/artistas/{id}` | Actualiza un artista |
 | DELETE | `/api/artistas/{id}` | Elimina un artista (204) |

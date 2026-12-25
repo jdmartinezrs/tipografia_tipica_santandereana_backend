@@ -47,6 +47,7 @@ public interface TipografiaRepository extends JpaRepository<Tipografia, Long> {
         Long getId();
         String getNombre();
         String getSlug();
+        Long getArtistaId();
         String getArtista();
         String getCategoria();
         java.math.BigDecimal getPrecioDesde();
@@ -66,14 +67,14 @@ public interface TipografiaRepository extends JpaRepository<Tipografia, Long> {
             "and (cast(:precioMax as numeric) is null or (select min(px.precio) from variante px where px.tipografia_id=t.tipografia_id) <= cast(:precioMax as numeric)) ";
     String CATALOGO_FROM = "from tipografia t join artista a on a.artista_id=t.artista_id join categoria c on c.categoria_id=t.categoria_id ";
 
-    @Query(value = "select t.tipografia_id as id, t.nombre as nombre, t.slug as slug, a.nombre as artista, c.nombre as categoria, " +
+    @Query(value = "select t.tipografia_id as id, t.nombre as nombre, t.slug as slug, a.artista_id as artistaId, a.nombre as artista, c.nombre as categoria, " +
             "min(v.precio) as precioDesde, " +
             "(select vp.preview_url from variante vp join peso pp on pp.peso_id=vp.peso_id where vp.tipografia_id=t.tipografia_id and vp.preview_url is not null " +
             "order by case when vp.estilo='NORMAL' and pp.grosor=400 then 0 when vp.estilo='NORMAL' then 1 else 2 end, abs(pp.grosor-400), vp.variante_id limit 1) as previewUrl, " +
             "count(distinct v.variante_id) as totalVariantes " +
             CATALOGO_FROM + "join variante v on v.tipografia_id=t.tipografia_id " +
             "where " + CATALOGO_VISIBLE + CATALOGO_FILTROS +
-            "group by t.tipografia_id, t.nombre, t.slug, a.nombre, c.nombre",
+            "group by t.tipografia_id, t.nombre, t.slug, a.artista_id, a.nombre, c.nombre",
             countQuery = "select count(t.tipografia_id) " + CATALOGO_FROM + "where " + CATALOGO_VISIBLE + CATALOGO_FILTROS,
             nativeQuery = true)
     Page<CatalogoListado> buscarCatalogo(@Param("q") String q, @Param("categoriaId") Long categoriaId, @Param("artistaId") Long artistaId,

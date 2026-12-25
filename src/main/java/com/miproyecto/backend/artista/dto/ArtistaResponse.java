@@ -11,4 +11,8 @@ public record ArtistaResponse(
         String fotoUrl,
         Artista.Estado estado,
         OffsetDateTime fechaRegistro) {
+    public static ArtistaResponse de(Artista a) {
+        return new ArtistaResponse(a.getArtistaId(), a.getNombre(), a.getPais(), a.getBiografia(), a.getFotoUrl(),
+                a.getEstado(), a.getFechaRegistro());
+    }
 }

@@ -152,6 +152,7 @@ class CatalogoServiceTest {
             public Long getId() { return id; }
             public String getNombre() { return nombre; }
             public String getSlug() { return slug; }
+            public Long getArtistaId() { return 9L; }
             public String getArtista() { return "Artista"; }
             public String getCategoria() { return "Sans"; }
             public BigDecimal getPrecioDesde() { return new BigDecimal("10.00"); }

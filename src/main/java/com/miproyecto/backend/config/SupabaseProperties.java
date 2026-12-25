@@ -24,6 +24,10 @@ public class SupabaseProperties {
     @NotBlank
     private String bucketAvatares = "avatares-usuarios";
 
+    /** RF-10 · Bucket público de fotos de artistas. */
+    @NotBlank
+    private String bucketArtistas = "fotos-artistas";
+
     public String getUrl() {
         return url;
     }
@@ -72,5 +76,13 @@ public class SupabaseProperties {
 
     public void setBucketAvatares(String bucketAvatares) {
         this.bucketAvatares = bucketAvatares;
+    }
+
+    public String getBucketArtistas() {
+        return bucketArtistas;
+    }
+
+    public void setBucketArtistas(String bucketArtistas) {
+        this.bucketArtistas = bucketArtistas;
     }
 }

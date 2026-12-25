@@ -34,14 +34,17 @@ public final class ImagenPerfil {
 
     private ImagenPerfil() {}
 
-    public static Resultado procesar(byte[] original) {
+    public static Resultado procesar(byte[] original) { return procesar(original, LADO); }
+
+    /** RF-10 · Igual, con otro tamaño de salida. */
+    public static Resultado procesar(byte[] original, int lado) {
         if (original == null || original.length == 0) throw invalida(MENSAJE_VACIA);
         if (original.length > MAX_BYTES) throw invalida(MENSAJE_GRANDE);
         String formato = formato(original);
         if (formato == null) throw invalida(MENSAJE_FORMATO);
         BufferedImage imagen = leer(original, formato);
         boolean alfa = imagen.getColorModel().hasAlpha();
-        BufferedImage cuadrada = recortarYEscalar(imagen, alfa);
+        BufferedImage cuadrada = recortarYEscalar(imagen, alfa, lado);
         try {
             return alfa ? new Resultado(png(cuadrada), "image/png", "png") : new Resultado(jpeg(cuadrada), "image/jpeg", "jpg");
         } catch (IOException e) {
@@ -81,16 +84,16 @@ public final class ImagenPerfil {
         }
     }
 
-    private static BufferedImage recortarYEscalar(BufferedImage src, boolean alfa) {
+    private static BufferedImage recortarYEscalar(BufferedImage src, boolean alfa, int destino) {
         int lado = Math.min(src.getWidth(), src.getHeight());
         int x = (src.getWidth() - lado) / 2, y = (src.getHeight() - lado) / 2;
-        BufferedImage out = new BufferedImage(LADO, LADO, alfa ? BufferedImage.TYPE_INT_ARGB : BufferedImage.TYPE_INT_RGB);
+        BufferedImage out = new BufferedImage(destino, destino, alfa ? BufferedImage.TYPE_INT_ARGB : BufferedImage.TYPE_INT_RGB);
         Graphics2D g = out.createGraphics();
         try {
             g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
             g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g.drawImage(src, 0, 0, LADO, LADO, x, y, x + lado, y + lado, null);
+            g.drawImage(src, 0, 0, destino, destino, x, y, x + lado, y + lado, null);
         } finally {
             g.dispose();
         }
