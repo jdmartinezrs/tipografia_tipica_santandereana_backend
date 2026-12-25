@@ -1,5 +1,6 @@
 package com.miproyecto.backend.artista.service;
 
+import com.miproyecto.backend.artista.dto.ArtistaPerfilResponse;
 import com.miproyecto.backend.artista.dto.ArtistaRequest;
 import com.miproyecto.backend.artista.dto.ArtistaResponse;
 import com.miproyecto.backend.artista.model.Artista;
@@ -22,12 +23,20 @@ public class ArtistaService {
         this.tipografiaRepository = tipografiaRepository;
     }
 
+    /** RF-10 RN-1 · Perfil público: solo artistas activos. */
+    public ArtistaPerfilResponse perfil(Long id) {
+        return repository.findByArtistaIdAndEstado(id, Artista.Estado.ACTIVO)
+                .map(a -> new ArtistaPerfilResponse(a.getArtistaId(), a.getNombre(), a.getPais(), a.getBiografia(), a.getFotoUrl()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No encontramos este artista"));
+    }
+
+    /** RF-10 RN-11 · Las lecturas públicas no exponen artistas inactivos. */
     public List<ArtistaResponse> listarTodos() {
-        return repository.findAll().stream().map(this::toResponse).toList();
+        return repository.findAllByEstadoOrderByNombreAsc(Artista.Estado.ACTIVO).stream().map(ArtistaResponse::de).toList();
     }
 
     public ArtistaResponse obtenerPorId(Long id) {
-        return repository.findById(id).map(this::toResponse)
+        return repository.findByArtistaIdAndEstado(id, Artista.Estado.ACTIVO).map(ArtistaResponse::de)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Artista no encontrado"));
     }
 
@@ -35,7 +44,7 @@ public class ArtistaService {
     public ArtistaResponse crear(ArtistaRequest request) {
         Artista artista = new Artista();
         aplicar(request, artista);
-        return toResponse(repository.save(artista));
+        return ArtistaResponse.de(repository.save(artista));
     }
 
     @Transactional
@@ -43,7 +52,7 @@ public class ArtistaService {
         Artista artista = repository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Artista no encontrado"));
         aplicar(request, artista);
-        return toResponse(repository.save(artista));
+        return ArtistaResponse.de(repository.save(artista));
     }
 
     @Transactional
@@ -64,10 +73,5 @@ public class ArtistaService {
         artista.setBiografia(request.biografia());
         artista.setFotoUrl(request.fotoUrl());
         artista.setEstado(request.estado() == null ? Artista.Estado.ACTIVO : request.estado());
-    }
-
-    private ArtistaResponse toResponse(Artista artista) {
-        return new ArtistaResponse(artista.getArtistaId(), artista.getNombre(), artista.getPais(),
-                artista.getBiografia(), artista.getFotoUrl(), artista.getEstado(), artista.getFechaRegistro());
     }
 }

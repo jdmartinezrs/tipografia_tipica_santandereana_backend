@@ -67,7 +67,7 @@ public class CatalogoService {
                         Collectors.mapping(v -> new CatalogoListadoResponse.Variante(v.getId(), v.getPeso(),
                                 v.getGrosor(), v.getEstilo().name(), v.getPreviewUrl()), Collectors.toList())));
         var items = result.getContent().stream().map(row -> new CatalogoListadoResponse.Item(row.getId(), row.getNombre(),
-                row.getSlug(), row.getArtista(), row.getCategoria(), row.getPrecioDesde(), row.getPreviewUrl(),
+                row.getSlug(), row.getArtistaId(), row.getArtista(), row.getCategoria(), row.getPrecioDesde(), row.getPreviewUrl(),
                 row.getTotalVariantes(), variantesPorTipografia.getOrDefault(row.getId(), List.of()))).toList();
         return new CatalogoListadoResponse(items, result.getNumber(), result.getSize(), result.getTotalElements(), result.getTotalPages());
     }
