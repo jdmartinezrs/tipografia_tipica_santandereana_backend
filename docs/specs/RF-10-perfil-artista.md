@@ -1,6 +1,6 @@
 # RF-10 · Perfil público del artista
 
-**Estado:** en desarrollo · **Ramas:** `feature/backPerfilArtista`, `feature/frontPerfilArtista`
+**Estado:** en `develop`
 
 ## Requisito
 
