@@ -205,7 +205,7 @@ Configuración: `POLITICA_VERSION` (1.0) y `POLITICA_VIGENTE_DESDE`. Al cambiar 
 ### RF-10 · Perfil público del artista
 
 - **Perfil:** nombre, país, biografía y foto de un artista activo (si está inactivo o no existe, 404). Sus fuentes se piden al catálogo con `artistaId`; cada fuente del listado incluye ahora ese dato para enlazar al perfil.
-- **Administración:** listado paginado con búsqueda sin tildes y cantidad de fuentes; crear, editar, activar y desactivar. Desactivar oculta el perfil y sus fuentes del catálogo, sin borrar nada.
+- **Administración:** listado paginado, los recién agregados primero, con búsqueda sin tildes y cantidad de fuentes; crear, editar, activar y desactivar. Desactivar oculta el perfil y sus fuentes del catálogo, sin borrar nada.
 - **Foto:** opcional, JPEG o PNG verificado por su contenido, máximo 2 MB. Se guarda a 512×512 sin metadatos y con nombre aleatorio. Va en la misma petición que los datos: si no se puede guardar, no cambia nada. La foto anterior se borra después de confirmar.
 
 | Método | Ruta | Acceso | Descripción |
@@ -238,7 +238,7 @@ Script: `carrito_postgresql.sql`. Sin él, la aplicación no arranca (`missing t
 
 ### Administración de tipografías
 
-- Crear tipografías, listarlas con búsqueda, ver su detalle y publicarlas u ocultarlas.
+- Crear tipografías, listarlas con búsqueda (las recién agregadas primero, igual que en el catálogo), ver su detalle y publicarlas u ocultarlas.
 - **Subida de variantes:** varios archivos a la vez (TTF, OTF, WOFF o WOFF2, máximo 10 MB cada uno). El formato se valida por su contenido y debe coincidir con la extensión; las fuentes variables no se aceptan (se suben instancias estáticas). El archivo completo va al bucket privado `fuentes-tipograficas` y se genera una vista previa `woff2` en `fuentes-previews` (ver "Conversión de previews").
 
 | Método | Ruta | Descripción |

@@ -35,10 +35,13 @@ public interface TipografiaRepository extends JpaRepository<Tipografia, Long> {
         Long getTotalVariantes();
     }
 
+    /** Las recién agregadas primero; el id desempata las creadas a la vez. */
+    String RECIENTES_PRIMERO = "order by t.fecha_creacion desc, t.tipografia_id desc";
+
     @Query(value = "select t.tipografia_id as id, t.nombre as nombre, t.slug as slug, a.nombre as artista, c.nombre as categoria, t.estado as estado, count(distinct v.variante_id) as totalVariantes " +
             "from tipografia t join artista a on a.artista_id=t.artista_id join categoria c on c.categoria_id=t.categoria_id left join variante v on v.tipografia_id=t.tipografia_id " +
             "where (:q is null or translate(lower(t.nombre), 'áéíóúüñ', 'aeiouun') like concat('%', :q, '%') escape '\\') " +
-            "group by t.tipografia_id, t.nombre, t.slug, a.nombre, c.nombre, t.estado",
+            "group by t.tipografia_id, t.nombre, t.slug, a.nombre, c.nombre, t.estado, t.fecha_creacion " + RECIENTES_PRIMERO,
             countQuery = "select count(t.tipografia_id) from tipografia t where (:q is null or translate(lower(t.nombre), 'áéíóúüñ', 'aeiouun') like concat('%', :q, '%') escape '\\')",
             nativeQuery = true)
     Page<AdminListado> buscarAdmin(@Param("q") String q, Pageable pageable);
@@ -74,7 +77,7 @@ public interface TipografiaRepository extends JpaRepository<Tipografia, Long> {
             "count(distinct v.variante_id) as totalVariantes " +
             CATALOGO_FROM + "join variante v on v.tipografia_id=t.tipografia_id " +
             "where " + CATALOGO_VISIBLE + CATALOGO_FILTROS +
-            "group by t.tipografia_id, t.nombre, t.slug, a.artista_id, a.nombre, c.nombre",
+            "group by t.tipografia_id, t.nombre, t.slug, a.artista_id, a.nombre, c.nombre, t.fecha_creacion " + RECIENTES_PRIMERO,
             countQuery = "select count(t.tipografia_id) " + CATALOGO_FROM + "where " + CATALOGO_VISIBLE + CATALOGO_FILTROS,
             nativeQuery = true)
     Page<CatalogoListado> buscarCatalogo(@Param("q") String q, @Param("categoriaId") Long categoriaId, @Param("artistaId") Long artistaId,

@@ -18,7 +18,7 @@
 | RN-3 | No hay cantidades. Agregar un peso o una familia que ya está solo cambia su licencia. |
 | RN-4 | La licencia se puede cambiar en cada ítem sin afectar a los demás. |
 | RN-5 | (RF-13) Agregar la familia elimina los pesos sueltos de esa fuente en la misma transacción. Si la familia ya está, no se pueden agregar sus pesos (409). |
-| RN-6 | (RF-14) Se sugiere la familia cuando la suma de los **precios de los pesos**, sin licencias, es igual o mayor que el precio de la familia. |
+| RN-6 | (RF-14) Se sugiere la familia cuando la suma de los **precios de los pesos**, sin licencias, es igual o mayor que el precio de la familia. En el detalle de la fuente el aviso sale junto a los pesos, con el botón "Llevar la familia"; ahí también aparece si la familia resulta más barata al sumar las licencias. |
 | RN-7 | Al aceptar la sugerencia, la familia toma la licencia **de mayor precio** entre las de esos pesos, para no perder permisos de uso. El ahorro mostrado incluye las licencias. |
 | RN-8 | (RF-15) Subtotal = precio vigente + extra de la licencia: una vez **por cada peso** o una vez **por familia** (RF-09 RN-7). No se guardan precios en el carrito y la API no los recibe; si llegan, se ignoran. |
 | RN-9 | Si un ítem deja de venderse o su licencia se desactiva, sigue en el carrito con un aviso y no suma al total. |

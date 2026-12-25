@@ -18,7 +18,7 @@ Criterios: (1) máximo 12 registros por página con navegación fluida; (2) la b
 
 | ID | Regla |
 |---|---|
-| RN-1 | Máximo **12** fuentes por página aunque se pida más; la paginación y el conteo se hacen en la base de datos. `page` < 0 o `size` < 1 → 400. |
+| RN-1 | Máximo **12** fuentes por página aunque se pida más; la paginación y el conteo se hacen en la base de datos. Las fuentes recién agregadas van primero (por fecha de creación). `page` < 0 o `size` < 1 → 400. |
 | RN-2 | Solo fuentes **publicadas**, con artista activo, categoría activa y al menos una vista previa. Una fuente oculta nunca aparece, ni en el listado ni en los filtros. |
 | RN-3 | **Búsqueda por nombre:** contiene el texto, sin distinguir mayúsculas ni tildes ("arbol" encuentra "Árbol"); `%` y `_` se buscan como texto. Máximo 100 caracteres. |
 | RN-4 | **Filtros:** `categoriaId`, `artistaId`, `precioMin` y `precioMax`, solos o combinados con la búsqueda (se cumplen todos a la vez). |

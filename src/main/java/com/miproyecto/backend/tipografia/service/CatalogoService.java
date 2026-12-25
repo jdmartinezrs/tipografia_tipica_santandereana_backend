@@ -22,7 +22,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -60,7 +59,7 @@ public class CatalogoService {
         validarPrecios(f.precioMin(), f.precioMax());
         String search = normalize(f.q());
         var result = tipografias.buscarCatalogo(search, f.categoriaId(), f.artistaId(), f.precioMin(), f.precioMax(),
-                PageRequest.of(page, pageSize, Sort.by(Sort.Direction.ASC, "nombre")));
+                PageRequest.of(page, pageSize));
         List<Long> ids = result.getContent().stream().map(TipografiaRepository.CatalogoListado::getId).toList();
         Map<Long, List<CatalogoListadoResponse.Variante>> variantesPorTipografia = ids.isEmpty() ? Map.of()
                 : variantes.findCatalogoListVariants(ids).stream().filter(v -> v.getPreviewUrl() != null).collect(Collectors.groupingBy(
