@@ -34,7 +34,7 @@ public class AdminArtistaController {
 
     @GetMapping("/listado")
     public ArtistaAdminListadoResponse listar(@RequestParam(required = false) String q,
-            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "5") int size) {
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "10") int size) {
         return service.listar(q, page, size);
     }
 

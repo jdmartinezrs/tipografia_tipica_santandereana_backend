@@ -23,7 +23,7 @@ Para que haya datos que mostrar, incluye la gestión de artistas en el panel de 
 
 | ID | Regla |
 |---|---|
-| RN-5 | Listado paginado de 5 en 5, ordenado por nombre, con búsqueda por nombre sin distinguir tildes ni mayúsculas. Cada fila muestra nombre, cantidad de fuentes (publicadas y ocultas) y estado. |
+| RN-5 | Listado paginado de 10 en 10, ordenado por nombre, con búsqueda por nombre sin distinguir tildes ni mayúsculas. Cada fila muestra nombre, cantidad de fuentes (publicadas y ocultas) y estado. |
 | RN-6 | Agregar y editar usan el mismo modal: nombre completo (obligatorio, máx. 100), país (obligatorio, máx. 100), biografía (opcional, máx. 2000) y foto (opcional). |
 | RN-7 | La foto se valida igual que la de perfil (RF-05): JPEG o PNG reales, máximo 2 MB y 6000 px por lado. Se vuelve a guardar a 512×512, sin metadatos, con nombre aleatorio en el bucket público `fotos-artistas`. |
 | RN-8 | Datos y foto se guardan en una sola petición. Si la foto no se puede guardar, no se cambia nada (503). La foto anterior se borra después de confirmar; si la transacción falla, se borra la nueva. |

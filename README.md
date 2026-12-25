@@ -210,7 +210,7 @@ Configuración: `POLITICA_VERSION` (1.0) y `POLITICA_VIGENTE_DESDE`. Al cambiar 
 | Método | Ruta | Acceso | Descripción |
 |---|---|---|---|
 | GET | `/api/catalogo/artistas/{id}` | Autenticado | Perfil público |
-| GET | `/api/admin/artistas/listado?q=&page=0&size=5` | `ADMIN` | Listado |
+| GET | `/api/admin/artistas/listado?q=&page=0&size=10` | `ADMIN` | Listado |
 | GET | `/api/admin/artistas/{id}` | `ADMIN` | Datos para editar |
 | POST | `/api/admin/artistas` | `ADMIN` | Multipart: `nombre`, `pais`, `biografia`, `foto` (201) |
 | PUT | `/api/admin/artistas/{id}` | `ADMIN` | Igual; `quitarFoto=true` quita la foto |
