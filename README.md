@@ -68,7 +68,7 @@ Cada requisito se desarrolla con su spec en `docs/specs/` (primero la spec, lueg
 | RF-07 · Listado, búsqueda y filtrado de fuentes | En `develop` | [RF-07](docs/specs/RF-07-catalogo-fuentes.md) |
 | RF-09 · Detalle de fuente y opciones comerciales | En `develop` | [RF-09](docs/specs/RF-09-detalle-fuente.md) |
 | RF-10 · Perfil público del artista | En `develop` | [RF-10](docs/specs/RF-10-perfil-artista.md) |
-| RF-12 a RF-15 · Carrito de compras | En rama `feature/backCarrito` | [RF-12-15](docs/specs/RF-12-15-carrito.md) |
+| RF-12 a RF-15 · Carrito de compras | En `develop` | [RF-12-15](docs/specs/RF-12-15-carrito.md) |
 | RNF-01 · Tratamiento de datos personales | En `develop` | [RNF-01](docs/specs/RNF-01-tratamiento-datos.md) |
 | Registro, usuarios y administración de tipografías | En `develop` (anteriores a las specs) | — |
 

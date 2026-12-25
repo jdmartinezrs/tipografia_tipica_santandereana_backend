@@ -1,6 +1,6 @@
 # RF-12 a RF-15 · Carrito de compras
 
-**Estado:** en desarrollo (`feature/backCarrito`, `feature/frontCarrito`)
+**Estado:** en `develop`
 
 ## Requisitos
 
