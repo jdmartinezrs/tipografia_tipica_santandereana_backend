@@ -19,6 +19,7 @@ import java.math.RoundingMode;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -74,10 +75,27 @@ public class CatalogoService {
 
     /** RF-09 · Ficha de una fuente visible en el catálogo: pesos disponibles, oferta de familia y licencias. */
     public CatalogoDetalleResponse detalle(String slug) {
-        Tipografia tipografia = tipografias.findBySlugAndEstado(slug, Tipografia.Estado.PUBLICADA)
-                .filter(t -> t.getArtista().getEstado() == Artista.Estado.ACTIVO
-                        && t.getCategoria().getEstado() == Categoria.Estado.ACTIVA)
+        return tipografias.findBySlugAndEstado(slug, Tipografia.Estado.PUBLICADA).filter(CatalogoService::visible).map(this::ficha)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No encontramos esta fuente"));
+    }
+
+    /** RF-15 · La misma ficha del catálogo, para que el carrito cobre exactamente lo que se muestra. Vacía si no está a la venta. */
+    public Optional<CatalogoDetalleResponse> ofertaVigente(Long tipografiaId) {
+        return tipografias.findById(tipografiaId).filter(t -> t.getEstado() == Tipografia.Estado.PUBLICADA)
+                .filter(CatalogoService::visible).map(this::ficha);
+    }
+
+    public List<CatalogoDetalleResponse.LicenciaOpcion> licenciasActivas() {
+        return licencias.findAllByEstadoOrderByPrecioExtraAscLicenciaIdAsc(Licencia.Estado.ACTIVA).stream()
+                .map(l -> new CatalogoDetalleResponse.LicenciaOpcion(l.getLicenciaId(), l.getTipo().name(),
+                        l.getDescripcion(), l.getPrecioExtra())).toList();
+    }
+
+    private static boolean visible(Tipografia t) {
+        return t.getArtista().getEstado() == Artista.Estado.ACTIVO && t.getCategoria().getEstado() == Categoria.Estado.ACTIVA;
+    }
+
+    private CatalogoDetalleResponse ficha(Tipografia tipografia) {
         List<Variante> todas = variantes.findCatalogoDetailByTipografiaId(tipografia.getTipografiaId());
         Map<Long, List<String>> formatos = formatosDisponibles(todas);
         List<CatalogoDetalleResponse.Variante> disponibles = todas.stream()
@@ -93,10 +111,7 @@ public class CatalogoService {
                 new CatalogoDetalleResponse.ArtistaInfo(artista.getArtistaId(), artista.getNombre(), artista.getPais(),
                         artista.getBiografia(), artista.getFotoUrl()),
                 tipografia.getCategoria().getNombre(), tipografia.getPrecioFamilia(), disponibles,
-                familia(tipografia.getPrecioFamilia(), disponibles),
-                licencias.findAllByEstadoOrderByPrecioExtraAscLicenciaIdAsc(Licencia.Estado.ACTIVA).stream()
-                        .map(l -> new CatalogoDetalleResponse.LicenciaOpcion(l.getLicenciaId(), l.getTipo().name(),
-                                l.getDescripcion(), l.getPrecioExtra())).toList());
+                familia(tipografia.getPrecioFamilia(), disponibles), licenciasActivas());
     }
 
     /** RF-09 RN-2 · Formatos con archivo disponible, por variante. */

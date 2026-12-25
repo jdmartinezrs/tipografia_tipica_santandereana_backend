@@ -20,7 +20,7 @@ Criterios: (1) al seleccionar una fuente se ve su descripción completa, artista
 | RN-6 | Si la familia no cuesta menos que la suma, no se muestra ahorro ni precio tachado. |
 | RN-7 | Las licencias son las `ACTIVA` de la tabla `licencia`, de menor a mayor precio extra. El extra se suma **por cada peso** o **una vez por familia**, igual que en `detalle_compra` (cada línea guarda su `precio_licencia`). |
 | RN-8 | El texto de prueba se aplica a todas las muestras; vacío, se usa un texto de ejemplo. Si una muestra no carga, se avisa y se ve con la letra normal. |
-| RN-9 | "Añadir al carrito" y "Comprar ahora" están en la pantalla, pero el carrito es otro requisito: por ahora avisan que aún no está disponible. |
+| RN-9 | "Añadir al carrito" agrega la selección con la licencia elegida y "Comprar ahora" además abre el carrito ([RF-12 a RF-15](RF-12-15-carrito.md)). |
 
 ## Ruta
 
