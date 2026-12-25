@@ -28,7 +28,7 @@ public interface ArtistaRepository extends JpaRepository<Artista, Long> {
 
     @Query(value = "select a.artista_id as id, a.nombre as nombre, a.pais as pais, a.foto_url as fotoUrl, a.estado as estado, " +
             "(select count(*) from tipografia t where t.artista_id=a.artista_id) as totalFuentes " +
-            "from artista a " + ADMIN_FILTRO + "order by lower(a.nombre), a.artista_id",
+            "from artista a " + ADMIN_FILTRO + "order by a.fecha_registro desc, a.artista_id desc",
             countQuery = "select count(a.artista_id) from artista a " + ADMIN_FILTRO, nativeQuery = true)
     Page<AdminListado> buscarAdmin(@Param("q") String q, Pageable pageable);
 }

@@ -68,6 +68,7 @@ Cada requisito se desarrolla con su spec en `docs/specs/` (primero la spec, lueg
 | RF-07 · Listado, búsqueda y filtrado de fuentes | En `develop` | [RF-07](docs/specs/RF-07-catalogo-fuentes.md) |
 | RF-09 · Detalle de fuente y opciones comerciales | En `develop` | [RF-09](docs/specs/RF-09-detalle-fuente.md) |
 | RF-10 · Perfil público del artista | En `develop` | [RF-10](docs/specs/RF-10-perfil-artista.md) |
+| RF-12 a RF-15 · Carrito de compras | En `develop` | [RF-12-15](docs/specs/RF-12-15-carrito.md) |
 | RNF-01 · Tratamiento de datos personales | En `develop` | [RNF-01](docs/specs/RNF-01-tratamiento-datos.md) |
 | Registro, usuarios y administración de tipografías | En `develop` (anteriores a las specs) | — |
 
@@ -204,7 +205,7 @@ Configuración: `POLITICA_VERSION` (1.0) y `POLITICA_VIGENTE_DESDE`. Al cambiar 
 ### RF-10 · Perfil público del artista
 
 - **Perfil:** nombre, país, biografía y foto de un artista activo (si está inactivo o no existe, 404). Sus fuentes se piden al catálogo con `artistaId`; cada fuente del listado incluye ahora ese dato para enlazar al perfil.
-- **Administración:** listado paginado con búsqueda sin tildes y cantidad de fuentes; crear, editar, activar y desactivar. Desactivar oculta el perfil y sus fuentes del catálogo, sin borrar nada.
+- **Administración:** listado paginado, los recién agregados primero, con búsqueda sin tildes y cantidad de fuentes; crear, editar, activar y desactivar. Desactivar oculta el perfil y sus fuentes del catálogo, sin borrar nada.
 - **Foto:** opcional, JPEG o PNG verificado por su contenido, máximo 2 MB. Se guarda a 512×512 sin metadatos y con nombre aleatorio. Va en la misma petición que los datos: si no se puede guardar, no cambia nada. La foto anterior se borra después de confirmar.
 
 | Método | Ruta | Acceso | Descripción |
@@ -218,9 +219,26 @@ Configuración: `POLITICA_VERSION` (1.0) y `POLITICA_VIGENTE_DESDE`. Al cambiar 
 
 Configuración: bucket `fotos-artistas` en Supabase (público, 2 MB, `image/jpeg` e `image/png` —no `image/jpg`, que no es un tipo válido—, sin políticas de escritura; se puede cambiar con `supabase.bucket-artistas`). Usa la misma `SUPABASE_SECRET_KEY`. No necesita script de base de datos.
 
+### RF-12 a RF-15 · Carrito de compras
+
+- **Ítems (RF-12):** pesos sueltos o familias completas, cada uno con su licencia. El carrito se guarda por cliente en la base de datos, así que se conserva al cerrar sesión.
+- **Sin duplicados (RF-13):** agregar la familia elimina en la misma transacción los pesos sueltos de esa fuente. Con la familia en el carrito, agregar uno de sus pesos responde 409. Si los pesos sueltos llegan a ser todos, se convierten en la familia (salvo que cueste más).
+- **Sugerencia (RF-14):** si los precios de los pesos de una fuente suman igual o más que su familia, la respuesta trae la sugerencia con el ahorro.
+- **Totales (RF-15):** se calculan en cada respuesta con los precios vigentes. El carrito no guarda precios y la API ignora los que se envíen. La licencia se cobra una vez por peso o una vez por familia.
+- Lo que deja de venderse sigue en el carrito con un `aviso` y no suma.
+
+| Método | Ruta | Acceso | Descripción |
+|---|---|---|---|
+| GET | `/api/carrito` | `CLIENTE` | Carrito, sugerencias, resumen y licencias |
+| POST | `/api/carrito/items` | `CLIENTE` | `{tipografiaId, licenciaId, varianteIds}` o `{tipografiaId, licenciaId, familia: true}` |
+| PATCH | `/api/carrito/items/{id}` | `CLIENTE` | `{licenciaId}` |
+| DELETE | `/api/carrito/items/{id}` | `CLIENTE` | Quita el ítem |
+
+Script: `carrito_postgresql.sql`. Sin él, la aplicación no arranca (`missing table [carrito_item]`).
+
 ### Administración de tipografías
 
-- Crear tipografías, listarlas con búsqueda, ver su detalle y publicarlas u ocultarlas.
+- Crear tipografías, listarlas con búsqueda (las recién agregadas primero, igual que en el catálogo), ver su detalle y publicarlas u ocultarlas.
 - **Subida de variantes:** varios archivos a la vez (TTF, OTF, WOFF o WOFF2, máximo 10 MB cada uno). El formato se valida por su contenido y debe coincidir con la extensión; las fuentes variables no se aceptan (se suben instancias estáticas). El archivo completo va al bucket privado `fuentes-tipograficas` y se genera una vista previa `woff2` en `fuentes-previews` (ver "Conversión de previews").
 
 | Método | Ruta | Descripción |
@@ -253,9 +271,10 @@ Como Hibernate solo valida el esquema, cada requisito que cambia tablas trae un 
 | 6 | `sesion_token_postgresql.sql` | RF-02 |
 | 7 | `inactividad_postgresql.sql` | RF-06 |
 | 8 | `tratamiento_datos_postgresql.sql` | RNF-01 |
+| 9 | `carrito_postgresql.sql` | RF-12 a RF-15 |
 
 ```powershell
-psql -U juan_admin -d tipografia_tipica_santander -f src/main/resources/db/tratamiento_datos_postgresql.sql
+psql -U juan_admin -d tipografia_tipica_santander -f src/main/resources/db/carrito_postgresql.sql
 ```
 
 ## Claves locales
@@ -264,12 +283,13 @@ Las claves nunca van en archivos versionados. Ponlas en `src/main/resources/appl
 
 ## Arquitectura
 
-El backend es un monolito organizado por dominio. Cada módulo sigue el flujo HTTP → DTO y validación → servicio transaccional → repositorios JPA. Los dominios de compras, descargas y licencias tienen por ahora solo entidades.
+El backend es un monolito organizado por dominio. Cada módulo sigue el flujo HTTP → DTO y validación → servicio transaccional → repositorios JPA. Los dominios de compras y descargas tienen por ahora solo entidades.
 
 ```text
 com.miproyecto.backend
 ├── artista/       CRUD, administración, foto y perfil público de artistas (RF-10)
 ├── auth/          login, tokens, sesiones, bloqueo y recuperación de contraseña (RF-02, RF-03)
+├── carrito/       carrito del cliente y cálculo de totales (RF-12 a RF-15)
 ├── categoria/     categorías de tipografías
 ├── ciudad/ departamento/ pais/   ubicación local (RF-04)
 ├── compra/ descarga/ licencia/   entidades de compras (pendiente de casos de uso)

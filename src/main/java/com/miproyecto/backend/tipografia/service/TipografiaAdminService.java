@@ -23,7 +23,6 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.regex.Pattern;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -117,7 +116,7 @@ public class TipografiaAdminService {
         int boundedSize = Math.min(size, MAX_PAGE_SIZE);
         if (boundedSize < 1) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "size debe ser mayor que 0");
         String normalized = normalizeQuery(q);
-        var result = tipografiaRepository.buscarAdmin(normalized, PageRequest.of(page, boundedSize, Sort.by(Sort.Direction.ASC, "nombre")));
+        var result = tipografiaRepository.buscarAdmin(normalized, PageRequest.of(page, boundedSize));
         var items = result.getContent().stream().map(row -> new TipografiaAdminListadoResponse.Item(row.getId(), row.getNombre(),
                 row.getSlug(), row.getArtista(), row.getCategoria(), row.getEstado(), row.getTotalVariantes())).toList();
         return new TipografiaAdminListadoResponse(items, result.getNumber(), result.getSize(), result.getTotalElements(), result.getTotalPages());
