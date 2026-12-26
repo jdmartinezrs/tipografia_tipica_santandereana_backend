@@ -25,6 +25,8 @@
 | RN-10 | "Ir a pagar" es otro requisito: por ahora avisa que aún no está disponible. |
 | RN-11 | Las peticiones simultáneas de un mismo cliente se atienden una por una (bloqueo de su fila) e índices únicos impiden duplicados. |
 | RN-12 | Si los pesos sueltos de una fuente llegan a ser **todos** los que están a la venta, juntos o uno por uno, el servidor los convierte en la familia completa, con la licencia de mayor precio entre ellos. No se convierte si la fuente no tiene oferta de familia o si la familia cuesta más que los pesos por separado. El detalle de la fuente muestra ese mismo total. |
+| RN-13 | Si todo lo elegido en el detalle ya está en el carrito, no se añade de nuevo: se abre la ventana "Ya está en tu carrito". La ventana solo avisa: no cambia la licencia, que se cambia en el carrito. Un peso incluido en una familia del carrito también cuenta como agregado. "Comprar ahora" abre el carrito sin ventana, salvo para un peso ya incluido en la familia. |
+| RN-14 | Quitar un producto no pide confirmación: un aviso fijo abajo ofrece "Deshacer" durante 8 segundos (se detienen con el puntero o el foco encima). Deshacer lo vuelve a agregar con los mismos pesos y licencia, a precio vigente. No se ofrece si el producto ya no está a la venta. |
 
 ## Rutas (`CLIENTE`)
 
