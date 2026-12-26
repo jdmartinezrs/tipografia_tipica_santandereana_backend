@@ -43,6 +43,10 @@ public class Tipografia {
     @Column(name = "precio_familia", precision = 12, scale = 2)
     private BigDecimal precioFamilia;
 
+    /** Sin precio base: solo se cobra el extra de la licencia. */
+    @Column(name = "gratuita", nullable = false)
+    private boolean gratuita;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "categoria_id", nullable = false)
     private Categoria categoria;
@@ -91,6 +95,8 @@ public class Tipografia {
     public void setPrecio(BigDecimal precio) { this.precioFamilia = precio; }
     public BigDecimal getPrecioFamilia() { return precioFamilia; }
     public void setPrecioFamilia(BigDecimal precioFamilia) { this.precioFamilia = precioFamilia; }
+    public boolean isGratuita() { return gratuita; }
+    public void setGratuita(boolean gratuita) { this.gratuita = gratuita; }
     public String getSlug() { return slug; }
     public void setSlug(String slug) { this.slug = slug; }
     public String getDescripcion() { return descripcion; }

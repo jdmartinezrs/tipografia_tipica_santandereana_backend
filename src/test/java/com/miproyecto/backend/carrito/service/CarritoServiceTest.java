@@ -164,6 +164,40 @@ class CarritoServiceTest {
         assertValor("8", s.ahorro());
     }
 
+    // Fuentes gratuitas RN-2, RN-3 y RN-7
+    @Test void enUnaFuenteGratuitaSoloSeCobraLaLicencia() {
+        pesos(PERSONAL, 10);
+        when(londrina.isGratuita()).thenReturn(true);
+        var c = service.ver("ana");
+        assertValor("0", c.resumen().total());
+        assertNull(c.items().get(0).aviso());
+        c = pesos(COMERCIAL, 11);
+        assertValor("0", c.resumen().productos());
+        assertValor("15", c.resumen().total());
+    }
+
+    // Fuentes gratuitas RN-4 y RN-9: sin precios guardados y una sola licencia por la familia
+    @Test void laFamiliaGratuitaNoNecesitaPrecioYCobraUnaLicencia() {
+        when(londrina.isGratuita()).thenReturn(true);
+        when(londrina.getPrecioFamilia()).thenReturn(null);
+        for (Variante v : List.of(outline, shadow, sketch)) v.setPrecio(null);
+        var s = pesos(COMERCIAL, 10, 11).sugerencias().get(0);
+        assertValor("30", s.totalPesos());
+        assertValor("15", s.totalFamilia());
+        var c = pesos(COMERCIAL, 12);
+        assertEquals(Tipo.FAMILIA, c.items().get(0).tipo());
+        assertValor("15", c.resumen().total());
+        assertValor("0", service.cambiarLicencia("ana", c.items().get(0).id(), PERSONAL).resumen().total());
+    }
+
+    // Fuentes gratuitas RN-6
+    @Test void unPesoSinPrecioNoSeRegalaSiLaFuenteEsDePago() {
+        pesos(PERSONAL, 11);
+        shadow.setPrecio(null);
+        assertEquals(CarritoService.NO_DISPONIBLE, service.ver("ana").items().get(0).aviso());
+        assertError(400, () -> pesos(PERSONAL, 11));
+    }
+
     // RF-15 · RN-8
     @Test void elTotalUsaLosPreciosVigentes() {
         pesos(COMERCIAL, 11);

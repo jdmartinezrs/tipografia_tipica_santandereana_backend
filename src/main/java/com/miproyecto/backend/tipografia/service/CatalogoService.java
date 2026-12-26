@@ -99,19 +99,23 @@ public class CatalogoService {
         Map<Long, List<String>> formatos = formatosDisponibles(todas);
         List<CatalogoDetalleResponse.Variante> disponibles = todas.stream()
                 .filter(v -> formatos.containsKey(v.getVarianteId()))
+                .filter(v -> tipografia.isGratuita() || v.getPrecio() != null)
                 .sorted(Comparator.comparing((Variante v) -> v.getPeso().getGrosor())
                         .thenComparing(v -> v.getEstilo() == Estilo.NORMAL ? 0 : 1))
                 .map(v -> new CatalogoDetalleResponse.Variante(v.getVarianteId(), v.getPeso().getNombre(),
-                        v.getPeso().getGrosor(), v.getEstilo().name(), v.getPrecio(), v.getPreviewUrl(),
+                        v.getPeso().getGrosor(), v.getEstilo().name(), precio(tipografia, v.getPrecio()), v.getPreviewUrl(),
                         formatos.get(v.getVarianteId()))).toList();
         Artista artista = tipografia.getArtista();
         return new CatalogoDetalleResponse(tipografia.getTipografiaId(), tipografia.getNombre(), tipografia.getSlug(),
                 tipografia.getDescripcion(), artista.getNombre(),
                 new CatalogoDetalleResponse.ArtistaInfo(artista.getArtistaId(), artista.getNombre(), artista.getPais(),
                         artista.getBiografia(), artista.getFotoUrl()),
-                tipografia.getCategoria().getNombre(), tipografia.getPrecioFamilia(), disponibles,
-                familia(tipografia.getPrecioFamilia(), disponibles), licenciasActivas());
+                tipografia.getCategoria().getNombre(), precio(tipografia, tipografia.getPrecioFamilia()), disponibles,
+                familia(precio(tipografia, tipografia.getPrecioFamilia()), disponibles), licenciasActivas());
     }
+
+    /** Fuentes gratuitas RN-2 · Precio base que se muestra y se cobra. */
+    private static BigDecimal precio(Tipografia t, BigDecimal guardado) { return t.isGratuita() ? BigDecimal.ZERO : guardado; }
 
     /** RF-09 RN-2 · Formatos con archivo disponible, por variante. */
     private Map<Long, List<String>> formatosDisponibles(List<Variante> todas) {

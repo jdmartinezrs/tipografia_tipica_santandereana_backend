@@ -5,6 +5,7 @@ import com.miproyecto.backend.tipografia.dto.TipografiaAdminCreateRequest;
 import com.miproyecto.backend.tipografia.dto.TipografiaAdminCreateResponse;
 import com.miproyecto.backend.tipografia.dto.TipografiaEstadoRequest;
 import com.miproyecto.backend.tipografia.dto.TipografiaEstadoResponse;
+import com.miproyecto.backend.tipografia.dto.TipografiaGratuitaRequest;
 import com.miproyecto.backend.tipografia.dto.TipografiaAdminListadoResponse;
 import com.miproyecto.backend.tipografia.dto.TipografiaAdminDetalleResponse;
 import com.miproyecto.backend.tipografia.service.FontUploadService;
@@ -60,10 +61,15 @@ public class AdminTipografiaController {
         return tipografiaAdminService.cambiarEstado(id, request.estado());
     }
 
+    @PatchMapping("/{id}/gratuita")
+    public TipografiaAdminDetalleResponse cambiarGratuita(@PathVariable Long id, @Valid @RequestBody TipografiaGratuitaRequest request) {
+        return tipografiaAdminService.cambiarGratuita(id, request);
+    }
+
     @PostMapping(path = "/{tipografiaId}/variantes", consumes = "multipart/form-data")
     public List<FontUploadResult> subirVariantes(@PathVariable Long tipografiaId,
             @RequestPart("files") List<MultipartFile> files,
-            @RequestParam("precio") BigDecimal precio,
+            @RequestParam(value = "precio", required = false) BigDecimal precio,
             @RequestParam(value = "precios", required = false) String precios) {
         return fontUploadService.upload(tipografiaId, files, precio, precios);
     }

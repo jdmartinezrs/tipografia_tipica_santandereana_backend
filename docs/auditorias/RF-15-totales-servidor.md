@@ -62,9 +62,9 @@ El carrito usa siempre el precio vigente, como pide el requisito, pero si sube d
 
 `font-detail-page.ts` suma en el navegador para mostrar un estimado mientras se eligen pesos. No se envía al servidor ni afecta al cobro. El carrito muestra únicamente los valores del servidor.
 
-## Decisión: fuentes gratuitas (requisito futuro)
+## Fuentes gratuitas
 
-Una fuente gratis se marcará con un dato propio ("Fuente gratuita"), no con precio 0 a secas, para que un 0 por error se siga rechazando. Ese requisito cambiará las restricciones de `precios_validos_postgresql.sql` a "precio mayor que cero **o** fuente gratuita". Por definir: si la licencia comercial se cobra, si la compra de $0 se registra y si se puede regalar un solo peso.
+Una fuente gratis se marca con un dato propio, no con precio 0, así que las restricciones de `precios_validos_postgresql.sql` siguen igual. Ver [la spec](../specs/fuentes-gratuitas.md).
 
 ## Límites
 

@@ -8,6 +8,7 @@ import com.miproyecto.backend.tipografia.dto.AdminCatalogItemResponse;
 import com.miproyecto.backend.tipografia.dto.TipografiaAdminCreateRequest;
 import com.miproyecto.backend.tipografia.dto.TipografiaAdminCreateResponse;
 import com.miproyecto.backend.tipografia.dto.TipografiaEstadoResponse;
+import com.miproyecto.backend.tipografia.dto.TipografiaGratuitaRequest;
 import com.miproyecto.backend.tipografia.dto.TipografiaAdminListadoResponse;
 import com.miproyecto.backend.tipografia.dto.TipografiaAdminDetalleResponse;
 import com.miproyecto.backend.tipografia.model.FontFile;
@@ -80,7 +81,8 @@ public class TipografiaAdminService {
         Tipografia tipografia = new Tipografia();
         tipografia.setNombre(request.nombre());
         tipografia.setDescripcion(request.descripcion());
-        tipografia.setPrecioFamilia(request.precioFamilia());
+        tipografia.setGratuita(request.gratuita());
+        tipografia.setPrecioFamilia(request.gratuita() ? null : request.precioFamilia());
         tipografia.setArtista(artista);
         tipografia.setCategoria(categoria);
         tipografia.setSlug(slug);
@@ -108,6 +110,22 @@ public class TipografiaAdminService {
         tipografia.setFechaActualizacion(OffsetDateTime.now());
         Tipografia saved = tipografiaRepository.save(tipografia);
         return new TipografiaEstadoResponse(saved.getTipografiaId(), saved.getSlug(), saved.getEstado());
+    }
+
+    /** Fuentes gratuitas RN-5 · Al quitar la marca, ningún peso puede quedar sin precio. */
+    public TipografiaAdminDetalleResponse cambiarGratuita(Long id, TipografiaGratuitaRequest request) {
+        Tipografia tipografia = tipografiaRepository.findById(id)
+                .orElseThrow(() -> notFound("No existe una tipografía con id " + id));
+        if (!request.gratuita()) {
+            var sinPrecio = varianteRepository.findAllByTipografia_TipografiaId(id).stream().filter(v -> v.getPrecio() == null).toList();
+            if (!sinPrecio.isEmpty() && request.precio() == null)
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Indica el precio por peso para dejar de ofrecerla gratis");
+            sinPrecio.forEach(v -> v.setPrecio(request.precio()));
+            if (request.precioFamilia() != null) tipografia.setPrecioFamilia(request.precioFamilia());
+        }
+        tipografia.setGratuita(request.gratuita());
+        tipografiaRepository.saveAndFlush(tipografia);
+        return detalle(id);
     }
 
     @Transactional(readOnly = true)
@@ -138,7 +156,7 @@ public class TipografiaAdminService {
                 .toList();
         return new TipografiaAdminDetalleResponse(tipografia.getTipografiaId(), tipografia.getNombre(), tipografia.getSlug(),
                 tipografia.getDescripcion(), tipografia.getArtista().getNombre(), tipografia.getCategoria().getNombre(),
-                tipografia.getPrecioFamilia(), tipografia.getEstado(), detailVariants);
+                tipografia.getPrecioFamilia(), tipografia.isGratuita(), tipografia.getEstado(), detailVariants);
     }
 
     private String normalizeQuery(String q) {

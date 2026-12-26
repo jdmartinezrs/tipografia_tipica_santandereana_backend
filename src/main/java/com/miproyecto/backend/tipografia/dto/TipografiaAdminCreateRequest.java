@@ -18,4 +18,7 @@ public record TipografiaAdminCreateRequest(
         @NotNull(message = "categoriaId es obligatorio") Long categoriaId,
         @DecimalMin(value = "0.01", message = "precioFamilia debe ser al menos 0.01")
         @Digits(integer = 10, fraction = 2, message = "precioFamilia admite máximo 10 enteros y 2 decimales")
-        BigDecimal precioFamilia) {}
+        BigDecimal precioFamilia,
+        Boolean gratuita) {
+    public TipografiaAdminCreateRequest { gratuita = Boolean.TRUE.equals(gratuita); }
+}

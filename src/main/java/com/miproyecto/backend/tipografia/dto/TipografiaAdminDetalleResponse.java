@@ -5,7 +5,7 @@ import java.math.BigDecimal;
 import java.util.List;
 
 public record TipografiaAdminDetalleResponse(Long id, String nombre, String slug, String descripcion,
-        String artista, String categoria, BigDecimal precioFamilia, Tipografia.Estado estado,
+        String artista, String categoria, BigDecimal precioFamilia, boolean gratuita, Tipografia.Estado estado,
         List<Variante> variantes) {
     public record Variante(Long id, String peso, Short grosor, String estilo, BigDecimal precio,
             boolean tienePreview, List<String> formatos) {}
