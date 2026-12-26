@@ -44,8 +44,8 @@ public class FontUploadService {
 
     public List<FontUploadResult> upload(Long tipografiaId, List<MultipartFile> files,
             BigDecimal defaultPrice, String pricesJson) {
-        if (defaultPrice == null || defaultPrice.signum() <= 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "precio debe ser mayor que cero");
+        if (!precioValido(defaultPrice)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "precio debe ser al menos 0.01, con máximo 10 enteros y 2 decimales");
         }
         persistence.requireTipografia(tipografiaId);
         if (files == null || files.isEmpty()) {
@@ -153,6 +153,13 @@ public class FontUploadService {
         }
     }
 
+    /** RF-15 · Lo que cabe en NUMERIC(12,2) sin redondear: 0.004 se guardaría como 0.00. */
+    private static boolean precioValido(BigDecimal precio) {
+        if (precio == null || precio.signum() <= 0) return false;
+        BigDecimal p = precio.stripTrailingZeros();
+        return p.scale() <= 2 && p.precision() - p.scale() <= 10;
+    }
+
     private Map<String, BigDecimal> parsePrices(String json) {
         if (json == null || json.isBlank()) return Map.of();
         try {
@@ -164,13 +171,13 @@ public class FontUploadService {
                     throw new IllegalArgumentException();
                 }
                 BigDecimal price = new BigDecimal(number.toString());
-                if (price.signum() <= 0) throw new IllegalArgumentException();
+                if (!precioValido(price)) throw new IllegalArgumentException();
                 prices.put(safeFilename(name), price);
             }
             return prices;
         } catch (Exception ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "precios debe ser un objeto JSON con precios numéricos mayores que cero");
+                    "precios debe ser un objeto JSON con precios de al menos 0.01, con máximo 10 enteros y 2 decimales");
         }
     }
 

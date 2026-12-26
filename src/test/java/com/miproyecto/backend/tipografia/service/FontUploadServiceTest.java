@@ -13,6 +13,7 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.ObjectMapper;
 
 class FontUploadServiceTest {
@@ -44,6 +45,25 @@ class FontUploadServiceTest {
         verify(storage).save("fuentes-tipograficas", "fonts/roboto/regular-normal.woff2", new byte[] {'w','O','F','2'}, "font/woff2");
         verify(storage).save("fuentes-previews", "previews/roboto/regular-normal.woff2", new byte[] {'w','O','F','2'}, "font/woff2");
         verify(persistence, times(1)).persist(anyLong(), anyString(), any(), any(), anyString(), anyString(), any(), any(), any(), any());
+    }
+
+    // RF-15 · 0.004 se guardaría como 0.00
+    @Test void rejectsPricesThatDoNotFitInTwoDecimals() {
+        var file = font("Roboto-Regular.ttf", ttf());
+        var service = new FontUploadService(persistence, storage, properties, new ObjectMapper(), converter);
+        for (String price : List.of("0", "-1", "0.004", "19.999", "10000000000"))
+            assertEquals(400, assertThrows(ResponseStatusException.class,
+                    () -> service.upload(1L, List.of(file), new BigDecimal(price), null)).getStatusCode().value(), price);
+        for (String price : List.of("0", "-1", "0.004", "19.999", "\"5\""))
+            assertEquals(400, assertThrows(ResponseStatusException.class, () -> service.upload(1L, List.of(file), BigDecimal.TEN,
+                    "{\"Roboto-Regular.ttf\":" + price + "}")).getStatusCode().value(), price);
+        verifyNoInteractions(storage);
+
+        when(persistence.persist(anyLong(), anyString(), any(), any(), anyString(), anyString(), any(), any(), any(), any()))
+                .thenReturn(new FontUploadPersistenceService.PersistedFile(FontUploadResult.Estado.CREADO));
+        for (String price : List.of("0.01", "19.90", "20.000", "9999999999.99"))
+            assertEquals(FontUploadResult.Estado.CREADO, service.upload(1L, List.of(file), new BigDecimal(price),
+                    "{\"Roboto-Regular.ttf\":12.5}").get(0).estado(), price);
     }
 
     @Test void compensatesStorageWhenDatabaseFails() {

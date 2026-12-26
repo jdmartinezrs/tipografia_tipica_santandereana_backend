@@ -224,7 +224,7 @@ Configuración: bucket `fotos-artistas` en Supabase (público, 2 MB, `image/jpeg
 - **Ítems (RF-12):** pesos sueltos o familias completas, cada uno con su licencia. El carrito se guarda por cliente en la base de datos, así que se conserva al cerrar sesión.
 - **Sin duplicados (RF-13):** agregar la familia elimina en la misma transacción los pesos sueltos de esa fuente. Con la familia en el carrito, agregar uno de sus pesos responde 409. Si los pesos sueltos llegan a ser todos, se convierten en la familia (salvo que cueste más).
 - **Sugerencia (RF-14):** si los precios de los pesos de una fuente suman igual o más que su familia, la respuesta trae la sugerencia con el ahorro.
-- **Totales (RF-15):** se calculan en cada respuesta con los precios vigentes. El carrito no guarda precios y la API ignora los que se envíen. La licencia se cobra una vez por peso o una vez por familia.
+- **Totales (RF-15):** se calculan en cada respuesta con los precios vigentes. El carrito no guarda precios y la API ignora los que se envíen. La licencia se cobra una vez por peso o una vez por familia. Los precios que registra el administrador deben ser de al menos 0.01 y tener máximo 2 decimales. Auditoría: [RF-15](docs/auditorias/RF-15-totales-servidor.md).
 - Lo que deja de venderse sigue en el carrito con un `aviso` y no suma.
 
 | Método | Ruta | Acceso | Descripción |
@@ -234,7 +234,7 @@ Configuración: bucket `fotos-artistas` en Supabase (público, 2 MB, `image/jpeg
 | PATCH | `/api/carrito/items/{id}` | `CLIENTE` | `{licenciaId}` |
 | DELETE | `/api/carrito/items/{id}` | `CLIENTE` | Quita el ítem |
 
-Script: `carrito_postgresql.sql`. Sin él, la aplicación no arranca (`missing table [carrito_item]`).
+Scripts: `carrito_postgresql.sql` (sin él, la aplicación no arranca: `missing table [carrito_item]`) y `precios_validos_postgresql.sql` (impide precios en cero o negativos).
 
 ### Administración de tipografías
 
@@ -272,6 +272,7 @@ Como Hibernate solo valida el esquema, cada requisito que cambia tablas trae un 
 | 7 | `inactividad_postgresql.sql` | RF-06 |
 | 8 | `tratamiento_datos_postgresql.sql` | RNF-01 |
 | 9 | `carrito_postgresql.sql` | RF-12 a RF-15 |
+| 10 | `precios_validos_postgresql.sql` | RF-15 |
 
 ```powershell
 psql -U juan_admin -d tipografia_tipica_santander -f src/main/resources/db/carrito_postgresql.sql
