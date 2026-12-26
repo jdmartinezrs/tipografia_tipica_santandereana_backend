@@ -44,18 +44,18 @@ public class FontUploadService {
 
     public List<FontUploadResult> upload(Long tipografiaId, List<MultipartFile> files,
             BigDecimal defaultPrice, String pricesJson) {
-        if (!precioValido(defaultPrice)) {
+        boolean gratuita = persistence.esGratuita(tipografiaId);
+        if (!gratuita && !precioValido(defaultPrice)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "precio debe ser al menos 0.01, con máximo 10 enteros y 2 decimales");
         }
-        persistence.requireTipografia(tipografiaId);
         if (files == null || files.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Debe enviar al menos un archivo");
         }
-        Map<String, BigDecimal> overrides = parsePrices(pricesJson);
+        Map<String, BigDecimal> overrides = gratuita ? Map.of() : parsePrices(pricesJson);
         String slug = loadSlug(tipografiaId);
         List<FontUploadResult> results = new ArrayList<>(files.size());
         for (MultipartFile file : files) {
-            results.add(processOne(tipografiaId, slug, file, defaultPrice, overrides));
+            results.add(processOne(tipografiaId, slug, file, gratuita ? null : defaultPrice, overrides));
         }
         return List.copyOf(results);
     }

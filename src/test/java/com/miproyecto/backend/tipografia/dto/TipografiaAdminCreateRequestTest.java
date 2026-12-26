@@ -21,6 +21,6 @@ class TipografiaAdminCreateRequestTest {
     }
 
     private static TipografiaAdminCreateRequest con(BigDecimal precioFamilia) {
-        return new TipografiaAdminCreateRequest("Londrina", null, 1L, 1L, precioFamilia);
+        return new TipografiaAdminCreateRequest("Londrina", null, 1L, 1L, precioFamilia, null);
     }
 }

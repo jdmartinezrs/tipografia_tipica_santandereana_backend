@@ -14,7 +14,8 @@ public class Variante {
     @Enumerated(EnumType.STRING)
     @Column(name = "estilo", nullable = false, length = 10)
     private Estilo estilo = Estilo.NORMAL;
-    @Column(name = "precio", nullable = false, precision = 12, scale = 2) private BigDecimal precio;
+    /** Null solo en fuentes gratuitas. */
+    @Column(name = "precio", precision = 12, scale = 2) private BigDecimal precio;
     @Column(name = "preview_url", length = 255) private String previewUrl;
     public Variante() {}
     public Long getVarianteId() { return varianteId; }

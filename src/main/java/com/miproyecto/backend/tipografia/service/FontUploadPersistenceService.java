@@ -35,10 +35,11 @@ public class FontUploadPersistenceService {
         this.transactionTemplate = new TransactionTemplate(transactionManager);
     }
 
-    public void requireTipografia(Long tipografiaId) {
-        if (!tipografiaRepository.existsById(tipografiaId)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Tipografía no encontrada");
-        }
+    /** 404 si la fuente no existe. */
+    public boolean esGratuita(Long tipografiaId) {
+        return tipografiaRepository.findById(tipografiaId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Tipografía no encontrada"))
+                .isGratuita();
     }
 
     public String slug(Long tipografiaId) {
@@ -77,6 +78,8 @@ public class FontUploadPersistenceService {
                         return nueva;
                     });
             if (overridePrice != null) variante.setPrecio(overridePrice);
+            if (variante.getPrecio() == null && !tipografia.isGratuita())
+                throw new IllegalArgumentException("La fuente dejó de ser gratuita: vuelve a subir el archivo con su precio");
             if (previewUrl != null) variante.setPreviewUrl(previewUrl);
             variante = varianteRepository.save(variante);
 

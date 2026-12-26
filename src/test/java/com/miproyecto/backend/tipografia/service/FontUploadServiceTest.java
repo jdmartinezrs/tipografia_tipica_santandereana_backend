@@ -66,6 +66,17 @@ class FontUploadServiceTest {
                     "{\"Roboto-Regular.ttf\":12.5}").get(0).estado(), price);
     }
 
+    // Fuentes gratuitas RN-4
+    @Test void aFreeFontIgnoresPrices() {
+        when(persistence.esGratuita(1L)).thenReturn(true);
+        when(persistence.persist(anyLong(), anyString(), any(), any(), anyString(), anyString(), any(), any(), any(), any()))
+                .thenReturn(new FontUploadPersistenceService.PersistedFile(FontUploadResult.Estado.CREADO));
+        for (BigDecimal price : new BigDecimal[] {null, BigDecimal.TEN})
+            assertEquals(FontUploadResult.Estado.CREADO, service.upload(1L, List.of(font("Roboto-Regular.ttf", ttf())), price,
+                    "{\"Roboto-Regular.ttf\":5}").get(0).estado());
+        verify(persistence, times(2)).persist(anyLong(), anyString(), any(), any(), anyString(), anyString(), any(), isNull(), isNull(), any());
+    }
+
     @Test void compensatesStorageWhenDatabaseFails() {
         when(persistence.persist(anyLong(), anyString(), any(), any(), anyString(), anyString(), any(), any(), any(), any()))
                 .thenThrow(new IllegalStateException("database unavailable"));

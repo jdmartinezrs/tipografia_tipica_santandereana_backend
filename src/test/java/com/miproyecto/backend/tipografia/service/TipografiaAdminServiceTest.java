@@ -13,6 +13,8 @@ import com.miproyecto.backend.artista.repository.ArtistaRepository;
 import com.miproyecto.backend.categoria.model.Categoria;
 import com.miproyecto.backend.categoria.repository.CategoriaRepository;
 import com.miproyecto.backend.tipografia.dto.TipografiaAdminCreateRequest;
+import com.miproyecto.backend.tipografia.dto.TipografiaGratuitaRequest;
+import java.math.BigDecimal;
 import com.miproyecto.backend.tipografia.dto.TipografiaAdminListadoResponse;
 import com.miproyecto.backend.tipografia.model.FontFile;
 import com.miproyecto.backend.tipografia.model.Tipografia;
@@ -70,6 +72,43 @@ class TipografiaAdminServiceTest {
         assertEquals("roboto-condensed", result.slug());
         assertEquals(Tipografia.Estado.OCULTA, result.estado());
         assertEquals(0, persisted.getVersion());
+    }
+
+    // Fuentes gratuitas RN-4
+    @Test void aFreeFontIsCreatedWithoutFamilyPrice() {
+        when(tipografias.saveAndFlush(any(Tipografia.class))).thenAnswer(call -> persisted = call.getArgument(0));
+        service.crear(new TipografiaAdminCreateRequest("Roboto", null, 1L, 2L, new BigDecimal("50"), true));
+        assertEquals(true, persisted.isGratuita());
+        assertEquals(null, persisted.getPrecioFamilia());
+        service.crear(new TipografiaAdminCreateRequest("Lato", null, 1L, 2L, new BigDecimal("50"), null));
+        assertEquals(false, persisted.isGratuita());
+        assertEquals(new BigDecimal("50"), persisted.getPrecioFamilia());
+    }
+
+    // Fuentes gratuitas RN-5
+    @Test void theFreeMarkKeepsPricesAndRemovingItRequiresThem() {
+        Tipografia font = tipografia();
+        font.setArtista(artista);
+        font.setCategoria(categoria);
+        font.setPrecioFamilia(new BigDecimal("50"));
+        Variante priced = new Variante(), unpriced = new Variante();
+        priced.setPrecio(new BigDecimal("30"));
+        when(tipografias.findById(3L)).thenReturn(Optional.of(font));
+        when(variantes.findAllByTipografia_TipografiaId(3L)).thenReturn(java.util.List.of(priced, unpriced));
+
+        assertEquals(true, service.cambiarGratuita(3L, new TipografiaGratuitaRequest(true, new BigDecimal("9"), null)).gratuita());
+        assertEquals(new BigDecimal("30"), priced.getPrecio());
+        assertEquals(null, unpriced.getPrecio());
+
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> service.cambiarGratuita(3L, new TipografiaGratuitaRequest(false, null, null)));
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+        assertEquals(true, font.isGratuita());
+
+        assertEquals(false, service.cambiarGratuita(3L, new TipografiaGratuitaRequest(false, new BigDecimal("20"), null)).gratuita());
+        assertEquals(new BigDecimal("30"), priced.getPrecio());
+        assertEquals(new BigDecimal("20"), unpriced.getPrecio());
+        assertEquals(new BigDecimal("50"), font.getPrecioFamilia());
     }
 
     @Test void duplicateSlugReturnsConflict() {
@@ -248,7 +287,7 @@ class TipografiaAdminServiceTest {
     }
 
     private TipografiaAdminCreateRequest createRequest(String nombre, Long artistaId, Long categoriaId) {
-        return new TipografiaAdminCreateRequest(nombre, null, artistaId, categoriaId, null);
+        return new TipografiaAdminCreateRequest(nombre, null, artistaId, categoriaId, null, null);
     }
 
 }

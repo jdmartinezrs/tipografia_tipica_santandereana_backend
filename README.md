@@ -69,6 +69,7 @@ Cada requisito se desarrolla con su spec en `docs/specs/` (primero la spec, lueg
 | RF-09 · Detalle de fuente y opciones comerciales | En `develop` | [RF-09](docs/specs/RF-09-detalle-fuente.md) |
 | RF-10 · Perfil público del artista | En `develop` | [RF-10](docs/specs/RF-10-perfil-artista.md) |
 | RF-12 a RF-15 · Carrito de compras | En `develop` | [RF-12-15](docs/specs/RF-12-15-carrito.md) |
+| Fuentes gratuitas | En `feature/backFuentesGratuitas` | [Fuentes gratuitas](docs/specs/fuentes-gratuitas.md) |
 | RNF-01 · Tratamiento de datos personales | En `develop` | [RNF-01](docs/specs/RNF-01-tratamiento-datos.md) |
 | Registro, usuarios y administración de tipografías | En `develop` (anteriores a las specs) | — |
 
@@ -245,11 +246,14 @@ Scripts: `carrito_postgresql.sql` (sin él, la aplicación no arranca: `missing 
 |---|---|---|
 | GET | `/api/admin/tipografias?q=&page=0&size=10` | Listado |
 | GET | `/api/admin/tipografias/{id}` | Detalle |
-| POST | `/api/admin/tipografias` | Crea `{nombre, descripcion, artistaId, categoriaId, precioFamilia}` (201) |
+| POST | `/api/admin/tipografias` | Crea `{nombre, descripcion, artistaId, categoriaId, precioFamilia, gratuita}` (201) |
+| PATCH | `/api/admin/tipografias/{id}/gratuita` | `{gratuita, precio, precioFamilia}`. Los precios solo se usan al quitar la marca |
 | PATCH | `/api/admin/tipografias/{id}/estado` | `{estado: PUBLICADA\|OCULTA}` |
-| POST | `/api/admin/tipografias/{id}/variantes` | Multipart: `files` (uno o más), `precio`, `precios` opcional |
+| POST | `/api/admin/tipografias/{id}/variantes` | Multipart: `files` (uno o más), `precio` (no hace falta si es gratuita), `precios` opcional |
 | GET | `/api/admin/artistas` | Artistas para los formularios |
 | GET | `/api/admin/categorias` | Categorías para los formularios |
+
+**Fuentes gratuitas:** la marca `gratuita` deja en 0 el precio base de la fuente y el cliente solo paga el extra de la licencia si no elige la personal. Sus pesos pueden quedar sin precio; un precio 0 se sigue rechazando. Script: `fuentes_gratuitas_postgresql.sql`. Sin él, la aplicación no arranca (`missing column [gratuita]`).
 
 Los CRUD básicos de tipografías (`/api/tipografias`) y artistas (`/api/artistas`) se describen en "API disponible". La lectura es pública y la escritura exige `ADMIN`.
 
@@ -273,6 +277,7 @@ Como Hibernate solo valida el esquema, cada requisito que cambia tablas trae un 
 | 8 | `tratamiento_datos_postgresql.sql` | RNF-01 |
 | 9 | `carrito_postgresql.sql` | RF-12 a RF-15 |
 | 10 | `precios_validos_postgresql.sql` | RF-15 |
+| 11 | `fuentes_gratuitas_postgresql.sql` | Fuentes gratuitas |
 
 ```powershell
 psql -U juan_admin -d tipografia_tipica_santander -f src/main/resources/db/carrito_postgresql.sql
