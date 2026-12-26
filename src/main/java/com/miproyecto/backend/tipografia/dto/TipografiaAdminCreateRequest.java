@@ -1,6 +1,7 @@
 package com.miproyecto.backend.tipografia.dto;
 
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -15,5 +16,6 @@ public record TipografiaAdminCreateRequest(
         String descripcion,
         @NotNull(message = "artistaId es obligatorio") Long artistaId,
         @NotNull(message = "categoriaId es obligatorio") Long categoriaId,
-        @DecimalMin(value = "0", inclusive = false, message = "precioFamilia debe ser mayor que cero")
+        @DecimalMin(value = "0.01", message = "precioFamilia debe ser al menos 0.01")
+        @Digits(integer = 10, fraction = 2, message = "precioFamilia admite máximo 10 enteros y 2 decimales")
         BigDecimal precioFamilia) {}
