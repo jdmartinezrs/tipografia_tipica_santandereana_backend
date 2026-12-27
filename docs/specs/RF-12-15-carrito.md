@@ -22,7 +22,7 @@
 | RN-7 | Al aceptar la sugerencia, la familia toma la licencia **de mayor precio** entre las de esos pesos, para no perder permisos de uso. El ahorro mostrado incluye las licencias. |
 | RN-8 | (RF-15) Subtotal = precio vigente + extra de la licencia: una vez **por cada peso** o una vez **por familia** (RF-09 RN-7). No se guardan precios en el carrito y la API no los recibe; si llegan, se ignoran. |
 | RN-9 | Si un ítem deja de venderse o su licencia se desactiva, sigue en el carrito con un aviso y no suma al total. |
-| RN-10 | "Ir a pagar" es otro requisito: por ahora avisa que aún no está disponible. |
+| RN-10 | "Ir a pagar" sigue las reglas de [RF-16](RF-16-pagos.md). |
 | RN-11 | Las peticiones simultáneas de un mismo cliente se atienden una por una (bloqueo de su fila) e índices únicos impiden duplicados. |
 | RN-12 | Si los pesos sueltos de una fuente llegan a ser **todos** los que están a la venta, juntos o uno por uno, el servidor los convierte en la familia completa, con la licencia de mayor precio entre ellos. No se convierte si la fuente no tiene oferta de familia o si la familia cuesta más que los pesos por separado. El detalle de la fuente muestra ese mismo total. |
 | RN-13 | Si todo lo elegido en el detalle ya está en el carrito, no se añade de nuevo: se abre la ventana "Ya está en tu carrito". La ventana solo avisa: no cambia la licencia, que se cambia en el carrito. Un peso incluido en una familia del carrito también cuenta como agregado. "Comprar ahora" abre el carrito sin ventana, salvo para un peso ya incluido en la familia. |
