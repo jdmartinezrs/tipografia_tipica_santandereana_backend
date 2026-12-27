@@ -1,6 +1,6 @@
 # RF-16 · Procesamiento seguro de pagos externos
 
-**Estado:** en desarrollo
+**Estado:** en `develop`
 
 ## Requisito
 
