@@ -70,6 +70,7 @@ Cada requisito se desarrolla con su spec en `docs/specs/` (primero la spec, lueg
 | RF-10 · Perfil público del artista | En `develop` | [RF-10](docs/specs/RF-10-perfil-artista.md) |
 | RF-12 a RF-15 · Carrito de compras | En `develop` | [RF-12-15](docs/specs/RF-12-15-carrito.md) |
 | Fuentes gratuitas | En `develop` | [Fuentes gratuitas](docs/specs/fuentes-gratuitas.md) |
+| RF-16 · Pagos externos seguros | En `develop` | [RF-16](docs/specs/RF-16-pagos.md) |
 | RNF-01 · Tratamiento de datos personales | En `develop` | [RNF-01](docs/specs/RNF-01-tratamiento-datos.md) |
 | Registro, usuarios y administración de tipografías | En `develop` (anteriores a las specs) | — |
 
@@ -237,6 +238,34 @@ Configuración: bucket `fotos-artistas` en Supabase (público, 2 MB, `image/jpeg
 
 Scripts: `carrito_postgresql.sql` (sin él, la aplicación no arranca: `missing table [carrito_item]`) y `precios_validos_postgresql.sql` (impide precios en cero o negativos).
 
+### RF-16 · Pagos externos seguros
+
+- **Pasarela:** Wompi. El cliente paga con tarjeta, PSE o Nequi en `checkout.wompi.co`; la plataforma nunca recibe ni guarda datos de tarjetas, solo la referencia y el id de la transacción.
+- **Importe:** se recalcula al crear la compra y va firmado, así que no se puede cambiar en el navegador.
+- **Confirmación:** el webhook exige una firma válida, y el resultado se consulta siempre a Wompi. Solo queda `PAGADA` si coinciden importe y moneda.
+- Lo gratuito (total $0) queda `PAGADA` sin pasar por la pasarela.
+
+| Método | Ruta | Acceso | Descripción |
+|---|---|---|---|
+| POST | `/api/compras` | `CLIENTE` | `{total}` mostrado; crea la compra y devuelve `urlPago` |
+| POST | `/api/compras/confirmar` | `CLIENTE` | `{transaccionId}` al volver de Wompi |
+| GET | `/api/compras/{id}` | `CLIENTE` | Compra propia |
+| POST | `/api/pagos/wompi/eventos` | Público, con firma | Webhook |
+| GET | `/api/pagos/wompi/regreso` | Público | Solo desarrollo: redirige a `/carrito/resultado` |
+
+**Configuración:** en el panel de Wompi, sección Desarrolladores, copia las cuatro claves del ambiente de prueba a `application-local.properties` (o a las variables `WOMPI_PUBLIC_KEY`, `WOMPI_PRIVATE_KEY`, `WOMPI_INTEGRITY_SECRET` y `WOMPI_EVENTS_SECRET`):
+
+```properties
+app.wompi.public-key=pub_test_...
+app.wompi.private-key=prv_test_...
+app.wompi.integrity-secret=test_integrity_...
+app.wompi.events-secret=test_events_...
+```
+
+El ambiente (prueba o producción) sale del prefijo de las claves; si se mezclan, la aplicación no arranca. Sin claves, pagar responde 503. Registra la URL de eventos `https://<tu-dominio>/api/pagos/wompi/eventos`. En local Wompi no puede llegar a tu equipo, pero la compra se confirma igual cuando el cliente vuelve a la página. Wompi rechaza con 403 las direcciones de regreso con `localhost`, así que en local se vuelve por `localtest.me` (un dominio público que apunta a tu propio equipo) y el backend redirige a la tienda. Con un dominio publicado en `FRONTEND_URL` se vuelve directamente. Datos de prueba: [documentación de Wompi](https://docs.wompi.co/docs/colombia/datos-de-prueba-en-sandbox/).
+
+Script: `pagos_postgresql.sql`. Sin él, la aplicación no arranca (`missing column [transaccion_id]`).
+
 ### Administración de tipografías
 
 - Crear tipografías, listarlas con búsqueda (las recién agregadas primero, igual que en el catálogo), ver su detalle y publicarlas u ocultarlas.
@@ -278,6 +307,7 @@ Como Hibernate solo valida el esquema, cada requisito que cambia tablas trae un 
 | 9 | `carrito_postgresql.sql` | RF-12 a RF-15 |
 | 10 | `precios_validos_postgresql.sql` | RF-15 |
 | 11 | `fuentes_gratuitas_postgresql.sql` | Fuentes gratuitas |
+| 12 | `pagos_postgresql.sql` | RF-16 |
 
 ```powershell
 psql -U juan_admin -d tipografia_tipica_santander -f src/main/resources/db/carrito_postgresql.sql
@@ -285,11 +315,11 @@ psql -U juan_admin -d tipografia_tipica_santander -f src/main/resources/db/carri
 
 ## Claves locales
 
-Las claves nunca van en archivos versionados. Ponlas en `src/main/resources/application-local.properties` (ignorado por Git) o como variables de entorno: `DB_PASSWORD`, `JWT_SECRET`, `SUPABASE_SECRET_KEY`, `MAIL_USERNAME`, `MAIL_PASSWORD` y `CSC_API_KEY`.
+Las claves nunca van en archivos versionados. Ponlas en `src/main/resources/application-local.properties` (ignorado por Git) o como variables de entorno: `DB_PASSWORD`, `JWT_SECRET`, `SUPABASE_SECRET_KEY`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `CSC_API_KEY` y las cuatro `WOMPI_*` (RF-16).
 
 ## Arquitectura
 
-El backend es un monolito organizado por dominio. Cada módulo sigue el flujo HTTP → DTO y validación → servicio transaccional → repositorios JPA. Los dominios de compras y descargas tienen por ahora solo entidades.
+El backend es un monolito organizado por dominio. Cada módulo sigue el flujo HTTP → DTO y validación → servicio transaccional → repositorios JPA. El dominio de descargas tiene por ahora solo entidades.
 
 ```text
 com.miproyecto.backend
@@ -298,7 +328,8 @@ com.miproyecto.backend
 ├── carrito/       carrito del cliente y cálculo de totales (RF-12 a RF-15)
 ├── categoria/     categorías de tipografías
 ├── ciudad/ departamento/ pais/   ubicación local (RF-04)
-├── compra/ descarga/ licencia/   entidades de compras (pendiente de casos de uso)
+├── compra/        compras, pago con Wompi y webhook (RF-16)
+├── descarga/ licencia/   entidades (descargas pendiente de casos de uso)
 ├── config/        seguridad, CORS, caché, errores y propiedades de Supabase
 ├── notificacion/  envío de correos con plantillas de la marca (RF-03, RF-04)
 ├── peso/          pesos tipográficos

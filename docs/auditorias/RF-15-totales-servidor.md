@@ -34,7 +34,7 @@ El uso de ítems de otro cliente (404) ya lo cubría `CarritoServiceTest`.
 
 ### 1. El pago todavía no existe · Alta para el próximo requisito
 
-Cuando se implemente, debe:
+**Implementado en [RF-16](../specs/RF-16-pagos.md)** con estas condiciones:
 
 - Recalcular con `CarritoService` dentro de la misma transacción que crea la compra, con la fila del cliente bloqueada. No recibir el total del cliente ni reutilizar el que se mostró.
 - Rechazar la compra si algún producto tiene `aviso`. Hoy esos productos no suman, así que se podría cobrar un carrito incompleto; el botón deshabilitado del frontend no basta.

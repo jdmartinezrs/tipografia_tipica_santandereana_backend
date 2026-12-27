@@ -17,6 +17,8 @@ public class Compra {
     @Enumerated(EnumType.STRING) @Column(name = "estado", nullable = false, length = 10) private Estado estado = Estado.PENDIENTE;
     @Enumerated(EnumType.STRING) @Column(name = "metodo_pago", length = 20) private MetodoPago metodoPago;
     @Column(name = "referencia_pago", length = 100) private String referenciaPago;
+    /** RF-16 · Id de la transacción en la pasarela. Nunca datos de la tarjeta. */
+    @Column(name = "transaccion_id", length = 100) private String transaccionId;
     @Column(name = "fecha_pago") private OffsetDateTime fechaPago;
     public enum Estado { PENDIENTE, PAGADA, FALLIDA, CANCELADA }
     public enum MetodoPago { TARJETA, PSE, NEQUI }
@@ -37,6 +39,8 @@ public class Compra {
     public void setMetodoPago(MetodoPago v) { metodoPago = v; }
     public String getReferenciaPago() { return referenciaPago; }
     public void setReferenciaPago(String v) { referenciaPago = v; }
+    public String getTransaccionId() { return transaccionId; }
+    public void setTransaccionId(String v) { transaccionId = v; }
     public OffsetDateTime getFechaPago() { return fechaPago; }
     public void setFechaPago(OffsetDateTime v) { fechaPago = v; }
 }

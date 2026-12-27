@@ -77,6 +77,9 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/tipografias", "/api/tipografias/**", "/api/artistas", "/api/artistas/**").permitAll()
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .requestMatchers("/api/carrito", "/api/carrito/**").hasRole("CLIENTE")
+                .requestMatchers("/api/compras", "/api/compras/**").hasRole("CLIENTE")
+                .requestMatchers(HttpMethod.POST, "/api/pagos/wompi/eventos").permitAll() // RF-16 · Lo protege la firma
+                .requestMatchers(HttpMethod.GET, "/api/pagos/wompi/regreso").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/usuarios").permitAll()
                 .requestMatchers("/api/usuarios/me", "/api/usuarios/me/**").authenticated()
                 .requestMatchers("/api/usuarios/**").hasRole("ADMIN")

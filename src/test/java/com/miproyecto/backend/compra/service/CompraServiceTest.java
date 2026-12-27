@@ -1,0 +1,219 @@
+package com.miproyecto.backend.compra.service;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+import com.miproyecto.backend.carrito.dto.CarritoResponse;
+import com.miproyecto.backend.carrito.dto.CarritoResponse.Tipo;
+import com.miproyecto.backend.carrito.model.CarritoItem;
+import com.miproyecto.backend.carrito.repository.CarritoItemRepository;
+import com.miproyecto.backend.carrito.service.CarritoService;
+import com.miproyecto.backend.compra.dto.CompraResponse;
+import com.miproyecto.backend.compra.model.Compra;
+import com.miproyecto.backend.compra.model.Compra.Estado;
+import com.miproyecto.backend.compra.model.Compra.MetodoPago;
+import com.miproyecto.backend.compra.model.DetalleCompra;
+import com.miproyecto.backend.compra.repository.*;
+import com.miproyecto.backend.compra.wompi.Transaccion;
+import com.miproyecto.backend.compra.wompi.WompiClient;
+import com.miproyecto.backend.licencia.model.Licencia;
+import com.miproyecto.backend.licencia.repository.LicenciaRepository;
+import com.miproyecto.backend.peso.model.Peso;
+import com.miproyecto.backend.tipografia.model.*;
+import com.miproyecto.backend.tipografia.repository.*;
+import com.miproyecto.backend.usuario.model.Usuario;
+import com.miproyecto.backend.usuario.repository.UsuarioRepository;
+import java.math.BigDecimal;
+import java.util.*;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.web.server.ResponseStatusException;
+
+/** RF-16 (docs/specs/RF-16-pagos.md). Carrito: familia 50 + 15 y peso suelto 25,55. Total 90,55. */
+class CompraServiceTest {
+    private final CompraRepository compras = mock(CompraRepository.class);
+    private final DetalleCompraRepository detalles = mock(DetalleCompraRepository.class);
+    private final CarritoService carrito = mock(CarritoService.class);
+    private final CarritoItemRepository items = mock(CarritoItemRepository.class);
+    private final UsuarioRepository usuarios = mock(UsuarioRepository.class);
+    private final TipografiaRepository tipografias = mock(TipografiaRepository.class);
+    private final VarianteRepository variantes = mock(VarianteRepository.class);
+    private final LicenciaRepository licencias = mock(LicenciaRepository.class);
+    private final WompiClient wompi = mock(WompiClient.class);
+    private final CompraService service = new CompraService(compras, detalles, carrito, items, usuarios, tipografias, variantes, licencias, wompi);
+    private final Usuario ana = mock(Usuario.class);
+    private final Tipografia londrina = fuente(1, "Londrina"), otra = fuente(2, "Otra");
+    private final Variante shadow = mock(Variante.class), agregadoDespues = mock(Variante.class);
+    private final Licencia comercial = mock(Licencia.class);
+    private final List<DetalleCompra> guardados = new ArrayList<>();
+    private List<CarritoItem> enCarrito;
+    private Compra compra;
+
+    @BeforeEach void setup() {
+        when(ana.getUsuarioId()).thenReturn(1L);
+        when(usuarios.findForUpdateByUsername("ana")).thenReturn(Optional.of(ana));
+        Peso regular = mock(Peso.class);
+        when(regular.getNombre()).thenReturn("Regular");
+        when(shadow.getVarianteId()).thenReturn(11L);
+        when(shadow.getPeso()).thenReturn(regular);
+        when(shadow.getEstilo()).thenReturn(Estilo.ITALICA);
+        when(agregadoDespues.getVarianteId()).thenReturn(99L);
+        when(comercial.getTipo()).thenReturn(Licencia.Tipo.COMERCIAL);
+        when(variantes.getReferenceById(11L)).thenReturn(shadow);
+        when(licencias.getReferenceById(2L)).thenReturn(comercial);
+        when(compras.save(any())).thenAnswer(x -> compra = x.getArgument(0));
+        when(detalles.saveAll(any())).thenAnswer(x -> { guardados.addAll(x.getArgument(0)); return guardados; });
+        when(detalles.findAllByCompra_CompraIdOrderByDetalleIdAsc(any())).thenReturn(guardados);
+        when(compras.usernameDeReferencia(any())).thenAnswer(x -> esLaCompra(x.getArgument(0)) ? Optional.of("ana") : Optional.empty());
+        when(compras.findByReferenciaPago(any())).thenAnswer(x -> esLaCompra(x.getArgument(0)) ? Optional.of(compra) : Optional.empty());
+        when(wompi.urlPago(any(), any(), any())).thenReturn("https://checkout.wompi.co/p/?x=1");
+        enCarrito = List.of(new CarritoItem(ana, londrina, null, comercial), new CarritoItem(ana, otra, shadow, comercial),
+                new CarritoItem(ana, otra, agregadoDespues, comercial));
+        when(items.findAllByUsuario_UsuarioIdOrderByItemIdAsc(1L)).thenReturn(enCarrito);
+        conCarrito("90.55", item(Tipo.FAMILIA, 1, "50", "15", null), item(Tipo.PESO, 2, "25.55", "0", null));
+    }
+
+    private boolean esLaCompra(String referencia) { return compra != null && compra.getReferenciaPago().equals(referencia); }
+
+    // RN-1, RN-2 y RN-4
+    @Test void creaLaCompraConLosImportesDelServidor() {
+        CompraResponse r = iniciar("90.55");
+        assertEquals("https://checkout.wompi.co/p/?x=1", r.urlPago());
+        assertEquals(Estado.PENDIENTE, r.estado());
+        assertEquals(new BigDecimal("90.55"), compra.getTotal());
+        assertTrue(compra.getReferenciaPago().matches("TTS-[0-9a-f-]{36}"));
+        assertEquals(List.of("Londrina", "Otra"), r.items().stream().map(CompraResponse.Linea::nombre).toList());
+        assertEquals(Arrays.asList(null, "Regular Cursiva"), r.items().stream().map(CompraResponse.Linea::peso).toList());
+        DetalleCompra familia = guardados.get(0), peso = guardados.get(1);
+        assertNull(familia.getVariante());
+        assertEquals(new BigDecimal("45.50"), familia.getRegaliaArtista());
+        assertEquals(new BigDecimal("17.89"), peso.getRegaliaArtista());                   // 17,885 redondeado
+        assertEquals(new BigDecimal("7.66"), peso.getRegaliaCasa());                       // la suma siempre da el subtotal
+        verify(items, never()).deleteAll(any());
+        var orden = inOrder(usuarios, carrito);
+        orden.verify(usuarios).findForUpdateByUsername("ana");
+        orden.verify(carrito).ver("ana");
+    }
+
+    // RN-2 y RN-3
+    @Test void rechazaUnTotalDistintoUnCarritoVacioOConAvisos() {
+        assertError(409, () -> iniciar("1"));
+        conCarrito("0");
+        assertError(400, () -> iniciar("0"));
+        conCarrito("65", item(Tipo.FAMILIA, 1, "50", "15", null), item(Tipo.PESO, 2, "0", "0", "No disponible"));
+        assertError(409, () -> iniciar("65"));
+        verify(compras, never()).save(any());
+    }
+
+    // RN-12
+    @Test void loGratuitoQuedaPagadoSinPasarela() {
+        conCarrito("0", item(Tipo.FAMILIA, 1, "0", "0", null));
+        CompraResponse r = iniciar("0.00");
+        assertEquals(Estado.PAGADA, r.estado());
+        assertNull(r.urlPago());
+        assertNotNull(compra.getFechaPago());
+        verifyNoInteractions(wompi);
+        verify(items).deleteAll(List.of(enCarrito.get(0)));
+    }
+
+    // RN-11
+    @Test void noInicioOtroPagoConUnoEnProceso() {
+        Compra abandonada = new Compra(), enProceso = new Compra();
+        when(compras.findAllByUsuario_UsernameIgnoreCaseAndEstado("ana", Estado.PENDIENTE)).thenReturn(List.of(abandonada));
+        iniciar("90.55");
+        assertEquals(Estado.CANCELADA, abandonada.getEstado());
+        enProceso.setTransaccionId("t-0");
+        when(compras.findAllByUsuario_UsernameIgnoreCaseAndEstado("ana", Estado.PENDIENTE)).thenReturn(List.of(enProceso));
+        assertError(409, () -> iniciar("90.55"));
+        assertEquals(List.of("t-0"), service.transaccionesEnProceso("ana"));
+    }
+
+    // RN-8 y RN-10
+    @Test void unPagoAprobadoMarcaLaCompraYQuitaSoloLoComprado() {
+        iniciar("90.55");
+        aplicar("t-1", "APPROVED");
+        assertEquals(Estado.PAGADA, compra.getEstado());
+        assertEquals(MetodoPago.NEQUI, compra.getMetodoPago());
+        assertEquals("t-1", compra.getTransaccionId());
+        assertNotNull(compra.getFechaPago());
+        verify(items).deleteAll(enCarrito.subList(0, 2));
+        aplicar("t-1", "APPROVED");                                                        // RN-9: repetido
+        verify(items, times(1)).deleteAll(any());
+    }
+
+    // RN-8
+    @Test void otroImporteMonedaOReferenciaNoPaganLaCompra() {
+        iniciar("90.55");
+        String ref = compra.getReferenciaPago();
+        service.aplicar(new Transaccion("t-1", "APPROVED", ref, 100L, "COP", "CARD"));
+        service.aplicar(new Transaccion("t-1", "APPROVED", ref, 9055L, "USD", "CARD"));
+        service.aplicar(new Transaccion("t-1", "APPROVED", ref, null, "COP", "CARD"));
+        service.aplicar(new Transaccion("t-1", "APPROVED", "ajena", 9055L, "COP", "CARD"));
+        assertEquals(Estado.PENDIENTE, compra.getEstado());
+        assertNull(compra.getTransaccionId());
+    }
+
+    // RN-9
+    @Test void losAvisosAtrasadosNoDeshacenUnPago() {
+        iniciar("90.55");
+        aplicar("t-1", "DECLINED");
+        assertEquals(Estado.FALLIDA, compra.getEstado());
+        verify(items, never()).deleteAll(any());
+        aplicar("t-1", "PENDING");
+        assertEquals(Estado.FALLIDA, compra.getEstado());
+        aplicar("t-2", "PENDING");                                                         // reintento en la pasarela
+        assertEquals(Estado.PENDIENTE, compra.getEstado());
+        aplicar("t-1", "DECLINED");
+        assertEquals("t-2", compra.getTransaccionId());
+        aplicar("t-2", "APPROVED");
+        for (String estado : List.of("DECLINED", "VOIDED", "PENDING")) aplicar("t-1", estado);
+        aplicar("t-2", "PENDING");
+        assertEquals(Estado.PAGADA, compra.getEstado());
+        aplicar("t-2", "VOIDED");
+        assertEquals(Estado.CANCELADA, compra.getEstado());
+        aplicar("t-2", "APPROVED");
+        assertEquals(Estado.CANCELADA, compra.getEstado());
+    }
+
+    // RN-11: el dinero recibido cuenta aunque se hubiera iniciado otra compra
+    @Test void unaCompraReemplazadaQueSePagaCuenta() {
+        iniciar("90.55");
+        compra.setEstado(Estado.CANCELADA);
+        aplicar("t-1", "APPROVED");
+        assertEquals(Estado.PAGADA, compra.getEstado());
+    }
+
+    // RN-13
+    @Test void soloSeVenLasComprasPropias() {
+        assertError(404, () -> service.ver("luis", 5L));
+        assertError(404, () -> service.verPorReferencia("luis", "TTS-1"));
+    }
+
+    private CompraResponse iniciar(String total) { return service.crear("ana", new BigDecimal(total)); }
+    private void aplicar(String id, String estado) { service.aplicar(new Transaccion(id, estado, compra.getReferenciaPago(), 9055L, "COP", "NEQUI")); }
+
+    private Tipografia fuente(long id, String nombre) {
+        Tipografia t = mock(Tipografia.class);
+        when(t.getTipografiaId()).thenReturn(id);
+        when(t.getNombre()).thenReturn(nombre);
+        when(tipografias.getReferenceById(id)).thenReturn(t);
+        return t;
+    }
+
+    private void conCarrito(String total, CarritoResponse.Item... lineas) {
+        BigDecimal cero = BigDecimal.ZERO;
+        when(carrito.ver("ana")).thenReturn(new CarritoResponse(List.of(lineas), List.of(),
+                new CarritoResponse.Resumen(lineas.length, cero, cero, cero, new BigDecimal(total)), List.of()));
+    }
+
+    private static CarritoResponse.Item item(Tipo tipo, long fuente, String base, String extra, String aviso) {
+        BigDecimal b = new BigDecimal(base), e = new BigDecimal(extra);
+        return new CarritoResponse.Item(1L, tipo, fuente, "x", "x", "x", List.of(new CarritoResponse.Peso(11L, "Regular", (short) 400, "NORMAL", null)),
+                List.of(), 2L, b, null, 0, e, b.add(e), aviso);
+    }
+
+    private static void assertError(int status, org.junit.jupiter.api.function.Executable accion) {
+        assertEquals(status, assertThrows(ResponseStatusException.class, accion).getStatusCode().value());
+    }
+}
