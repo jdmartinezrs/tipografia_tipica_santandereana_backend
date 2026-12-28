@@ -74,6 +74,7 @@ Cada requisito se desarrolla con su spec en `docs/specs/` (primero la spec, lueg
 | RF-16 · Pagos externos seguros | En `develop` | [RF-16](docs/specs/RF-16-pagos.md) |
 | RF-17 · Registro y estado de la compra | En `develop` | [RF-17](docs/specs/RF-17-estado-compra.md) · [auditoría](docs/auditorias/RF-17-estado-compra.md) |
 | RF-19 · Cupones y promociones | En `develop` | [RF-19](docs/specs/RF-19-cupones.md) |
+| RF-23 y RF-24 · Mis fuentes y descargas | En `feature/backMisFuentesRF23` | [RF-23-24](docs/specs/RF-23-24-mis-fuentes.md) |
 | RNF-01 · Tratamiento de datos personales | En `develop` | [RNF-01](docs/specs/RNF-01-tratamiento-datos.md) |
 | Registro, usuarios y administración de tipografías | En `develop` (anteriores a las specs) | — |
 
@@ -297,6 +298,19 @@ Script: `compra_evento_postgresql.sql`. Sin él, la aplicación no arranca (`mis
 
 Script: `cupones_postgresql.sql`. Sin él, la aplicación no arranca (`missing table [carrito_cupon]`).
 
+### RF-23 y RF-24 · Mis fuentes y descargas
+
+- **Pesos vendidos:** al crear una compra se guardan los pesos exactos de cada producto (`detalle_compra_peso`). Una familia no recibe los que se agreguen después.
+- **Permiso en cada descarga:** la compra debe ser del cliente (404) y estar pagada (403), y el archivo debe pertenecer a un peso comprado (403). Si el pago se anula, se bloquea.
+- **Entrega:** los archivos salen por el servidor, sueltos o en ZIP; no hay enlaces al almacenamiento. Cada uno queda en `descarga`, sin la IP. Máximo 30 descargas por cliente cada 10 minutos (429).
+
+| Método | Ruta | Acceso | Descripción |
+|---|---|---|---|
+| GET | `/api/mis-fuentes` | `CLIENTE` | Compras pagadas con sus fuentes, pesos y archivos |
+| GET | `/api/mis-fuentes/{detalleId}/descarga?archivo={id}` | `CLIENTE` | Un archivo; sin `archivo`, todo en ZIP |
+
+Script: `mis_fuentes_postgresql.sql`. Completa las ventas anteriores. Sin él, la aplicación no arranca (`missing table [detalle_compra_peso]`).
+
 ### Administración de tipografías
 
 - Crear tipografías, listarlas con búsqueda (las recién agregadas primero, igual que en el catálogo), ver su detalle y publicarlas u ocultarlas.
@@ -342,6 +356,7 @@ Como Hibernate solo valida el esquema, cada requisito que cambia tablas trae un 
 | 12 | `pagos_postgresql.sql` | RF-16 |
 | 13 | `compra_evento_postgresql.sql` | RF-17 |
 | 14 | `cupones_postgresql.sql` | RF-19 |
+| 15 | `mis_fuentes_postgresql.sql` | RF-24 |
 
 ```powershell
 psql -U juan_admin -d tipografia_tipica_santander -f src/main/resources/db/carrito_postgresql.sql
@@ -353,7 +368,7 @@ Las claves nunca van en archivos versionados. Ponlas en `src/main/resources/appl
 
 ## Arquitectura
 
-El backend es un monolito organizado por dominio. Cada módulo sigue el flujo HTTP → DTO y validación → servicio transaccional → repositorios JPA. El dominio de descargas tiene por ahora solo entidades.
+El backend es un monolito organizado por dominio. Cada módulo sigue el flujo HTTP → DTO y validación → servicio transaccional → repositorios JPA.
 
 ```text
 com.miproyecto.backend
@@ -364,7 +379,8 @@ com.miproyecto.backend
 ├── ciudad/ departamento/ pais/   ubicación local (RF-04)
 ├── compra/        compras, pago con Wompi y webhook (RF-16)
 ├── cupon/         cupones de descuento (RF-19)
-├── descarga/ licencia/   entidades (descargas pendiente de casos de uso)
+├── descarga/      "Mis fuentes" y descargas protegidas (RF-23, RF-24)
+├── licencia/      tipos de licencia
 ├── config/        seguridad, CORS, caché, errores y propiedades de Supabase
 ├── notificacion/  envío de correos con plantillas de la marca (RF-03, RF-04)
 ├── peso/          pesos tipográficos

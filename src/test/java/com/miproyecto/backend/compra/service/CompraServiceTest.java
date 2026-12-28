@@ -106,6 +106,18 @@ class CompraServiceTest {
         orden.verify(carrito).ver("ana");
     }
 
+    // RF-24 RN-2
+    @Test void guardaLosPesosQueTeniaLaFamiliaAlComprar() {
+        when(variantes.getReferenceById(99L)).thenReturn(agregadoDespues);
+        CarritoResponse.Item f = item(Tipo.FAMILIA, 1, "50", "15", null);
+        List<CarritoResponse.Peso> pesos = List.of(f.pesos().get(0), new CarritoResponse.Peso(99L, "Bold", (short) 700, "NORMAL", null));
+        conCarrito("90.55", new CarritoResponse.Item(1L, Tipo.FAMILIA, 1L, "x", "x", "x", pesos, List.of(), 2L, f.precioBase(), null, 0,
+                f.precioLicencia(), f.subtotal(), BigDecimal.ZERO, null), item(Tipo.PESO, 2, "25.55", "0", null));
+        iniciar("90.55");
+        assertEquals(java.util.Set.of(shadow, agregadoDespues), guardados.get(0).getPesos());
+        assertEquals(java.util.Set.of(shadow), guardados.get(1).getPesos());
+    }
+
     // RN-2 y RN-3
     @Test void rechazaUnTotalDistintoUnCarritoVacioOConAvisos() {
         assertError(409, () -> iniciar("1"));
