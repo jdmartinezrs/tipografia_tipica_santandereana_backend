@@ -13,6 +13,8 @@ import com.miproyecto.backend.compra.dto.CompraResponse;
 import com.miproyecto.backend.compra.model.Compra;
 import com.miproyecto.backend.compra.model.Compra.Estado;
 import com.miproyecto.backend.compra.model.Compra.MetodoPago;
+import com.miproyecto.backend.compra.model.CompraEvento;
+import com.miproyecto.backend.compra.model.CompraEvento.Origen;
 import com.miproyecto.backend.compra.model.DetalleCompra;
 import com.miproyecto.backend.compra.repository.*;
 import com.miproyecto.backend.compra.wompi.Transaccion;
@@ -34,6 +36,8 @@ import org.springframework.web.server.ResponseStatusException;
 class CompraServiceTest {
     private final CompraRepository compras = mock(CompraRepository.class);
     private final DetalleCompraRepository detalles = mock(DetalleCompraRepository.class);
+    private final CompraEventoRepository eventos = mock(CompraEventoRepository.class);
+    private final List<CompraEvento> historial = new ArrayList<>();
     private final CarritoService carrito = mock(CarritoService.class);
     private final CarritoItemRepository items = mock(CarritoItemRepository.class);
     private final UsuarioRepository usuarios = mock(UsuarioRepository.class);
@@ -41,12 +45,13 @@ class CompraServiceTest {
     private final VarianteRepository variantes = mock(VarianteRepository.class);
     private final LicenciaRepository licencias = mock(LicenciaRepository.class);
     private final WompiClient wompi = mock(WompiClient.class);
-    private final CompraService service = new CompraService(compras, detalles, carrito, items, usuarios, tipografias, variantes, licencias, wompi);
+    private final CompraService service = new CompraService(compras, detalles, eventos, carrito, items, usuarios, tipografias, variantes, licencias, wompi);
     private final Usuario ana = mock(Usuario.class);
     private final Tipografia londrina = fuente(1, "Londrina"), otra = fuente(2, "Otra");
     private final Variante shadow = mock(Variante.class), agregadoDespues = mock(Variante.class);
     private final Licencia comercial = mock(Licencia.class);
     private final List<DetalleCompra> guardados = new ArrayList<>();
+    private final List<Estado> alGuardar = new ArrayList<>();
     private List<CarritoItem> enCarrito;
     private Compra compra;
 
@@ -62,7 +67,10 @@ class CompraServiceTest {
         when(comercial.getTipo()).thenReturn(Licencia.Tipo.COMERCIAL);
         when(variantes.getReferenceById(11L)).thenReturn(shadow);
         when(licencias.getReferenceById(2L)).thenReturn(comercial);
-        when(compras.save(any())).thenAnswer(x -> compra = x.getArgument(0));
+        when(compras.save(any())).thenAnswer(x -> { compra = x.getArgument(0); alGuardar.add(compra.getEstado()); return compra; });
+        when(eventos.save(any())).thenAnswer(x -> { historial.add(x.getArgument(0)); return x.getArgument(0); });
+        when(eventos.existsByTransaccionIdAndEstadoPasarela(any(), any())).thenAnswer(x -> historial.stream()
+                .anyMatch(e -> x.getArgument(0).equals(e.getTransaccionId()) && x.getArgument(1).equals(e.getEstadoPasarela())));
         when(detalles.saveAll(any())).thenAnswer(x -> { guardados.addAll(x.getArgument(0)); return guardados; });
         when(detalles.findAllByCompra_CompraIdOrderByDetalleIdAsc(any())).thenReturn(guardados);
         when(compras.usernameDeReferencia(any())).thenAnswer(x -> esLaCompra(x.getArgument(0)) ? Optional.of("ana") : Optional.empty());
@@ -113,6 +121,8 @@ class CompraServiceTest {
         assertEquals(Estado.PAGADA, r.estado());
         assertNull(r.urlPago());
         assertNotNull(compra.getFechaPago());
+        assertEquals(List.of(Estado.PENDIENTE), alGuardar);                                // RF-17 RN-1
+        assertHistorial("null>PENDIENTE TIENDA Compra creada", "PENDIENTE>PAGADA TIENDA Compra gratuita");
         verifyNoInteractions(wompi);
         verify(items).deleteAll(List.of(enCarrito.get(0)));
     }
@@ -126,7 +136,8 @@ class CompraServiceTest {
         enProceso.setTransaccionId("t-0");
         when(compras.findAllByUsuario_UsernameIgnoreCaseAndEstado("ana", Estado.PENDIENTE)).thenReturn(List.of(enProceso));
         assertError(409, () -> iniciar("90.55"));
-        assertEquals(List.of("t-0"), service.transaccionesEnProceso("ana"));
+        assertEquals(List.of("t-0"), service.pendientes("ana").stream().map(CompraService.EnRevision::transaccionId).toList());
+        assertHistorial("PENDIENTE>CANCELADA TIENDA Reemplazada por una compra nueva", "null>PENDIENTE");
     }
 
     // RN-8 y RN-10
@@ -146,10 +157,10 @@ class CompraServiceTest {
     @Test void otroImporteMonedaOReferenciaNoPaganLaCompra() {
         iniciar("90.55");
         String ref = compra.getReferenciaPago();
-        service.aplicar(new Transaccion("t-1", "APPROVED", ref, 100L, "COP", "CARD"));
-        service.aplicar(new Transaccion("t-1", "APPROVED", ref, 9055L, "USD", "CARD"));
-        service.aplicar(new Transaccion("t-1", "APPROVED", ref, null, "COP", "CARD"));
-        service.aplicar(new Transaccion("t-1", "APPROVED", "ajena", 9055L, "COP", "CARD"));
+        service.aplicar(new Transaccion("t-1", "APPROVED", ref, 100L, "COP", "CARD"), Origen.WEBHOOK);
+        service.aplicar(new Transaccion("t-1", "APPROVED", ref, 9055L, "USD", "CARD"), Origen.WEBHOOK);
+        service.aplicar(new Transaccion("t-1", "APPROVED", ref, null, "COP", "CARD"), Origen.WEBHOOK);
+        service.aplicar(new Transaccion("t-1", "APPROVED", "ajena", 9055L, "COP", "CARD"), Origen.WEBHOOK);
         assertEquals(Estado.PENDIENTE, compra.getEstado());
         assertNull(compra.getTransaccionId());
     }
@@ -184,14 +195,60 @@ class CompraServiceTest {
         assertEquals(Estado.PAGADA, compra.getEstado());
     }
 
+    // RF-17 RN-2, RN-3 y RN-5
+    @Test void elHistorialGuardaCadaIntentoUnaSolaVez() {
+        iniciar("90.55");
+        aplicar("t-1", "DECLINED");
+        aplicar("t-1", "DECLINED");
+        aplicar("t-2", "PENDING");
+        aplicar("t-2", "APPROVED");
+        aplicar("t-2", "APPROVED");
+        aplicar("t-3", "APPROVED");
+        service.aplicar(new Transaccion("t-4", "APPROVED", compra.getReferenciaPago(), 100L, "COP", "CARD"), Origen.REVISION);
+        assertHistorial("null>PENDIENTE TIENDA Compra creada", "PENDIENTE>FALLIDA WEBHOOK t-1 DECLINED", "FALLIDA>PENDIENTE WEBHOOK t-2 PENDING",
+                "PENDIENTE>PAGADA WEBHOOK t-2 APPROVED", "PAGADA>PAGADA WEBHOOK t-3 APPROVED Segundo pago de una compra ya pagada",
+                "PAGADA>PAGADA REVISION t-4 APPROVED Importe o moneda distintos a los de la compra");
+        assertEquals("t-2", compra.getTransaccionId());
+    }
+
+    // RF-17 RN-8
+    @Test void soloSeCancelaLoQueNoTieneNingunPago() {
+        iniciar("90.55");
+        service.cancelarSinPago(compra.getReferenciaPago());
+        assertEquals(Estado.CANCELADA, compra.getEstado());
+        assertHistorial("null>PENDIENTE", "PENDIENTE>CANCELADA REVISION Venció sin ningún pago");
+        iniciar("90.55");
+        aplicar("t-1", "PENDING");
+        service.cancelarSinPago(compra.getReferenciaPago());
+        assertEquals(Estado.PENDIENTE, compra.getEstado());
+    }
+
+    // RF-17 RN-10
+    @Test void laAnulacionDeOtraTransaccionNoInterrumpeElPago() {
+        iniciar("90.55");
+        aplicar("t-2", "PENDING");
+        aplicar("t-1", "VOIDED");
+        assertEquals(Estado.PENDIENTE, compra.getEstado());
+        assertEquals("t-2", compra.getTransaccionId());
+    }
+
     // RN-13
     @Test void soloSeVenLasComprasPropias() {
         assertError(404, () -> service.ver("luis", 5L));
         assertError(404, () -> service.verPorReferencia("luis", "TTS-1"));
     }
 
+    /** Cada texto debe ser el comienzo del evento correspondiente. */
+    private void assertHistorial(String... esperado) {
+        List<String> real = historial.stream().map(e -> java.util.stream.Stream.of(e.getEstadoAnterior() + ">" + e.getEstadoNuevo(), e.getOrigen(),
+                e.getTransaccionId(), e.getEstadoPasarela(), e.getMotivo()).filter(Objects::nonNull).map(Object::toString)
+                .collect(java.util.stream.Collectors.joining(" "))).toList();
+        assertEquals(esperado.length, real.size(), real::toString);
+        for (int i = 0; i < esperado.length; i++) assertTrue(real.get(i).startsWith(esperado[i]), real.get(i));
+    }
+
     private CompraResponse iniciar(String total) { return service.crear("ana", new BigDecimal(total)); }
-    private void aplicar(String id, String estado) { service.aplicar(new Transaccion(id, estado, compra.getReferenciaPago(), 9055L, "COP", "NEQUI")); }
+    private void aplicar(String id, String estado) { service.aplicar(new Transaccion(id, estado, compra.getReferenciaPago(), 9055L, "COP", "NEQUI"), Origen.WEBHOOK); }
 
     private Tipografia fuente(long id, String nombre) {
         Tipografia t = mock(Tipografia.class);

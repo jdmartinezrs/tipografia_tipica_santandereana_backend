@@ -8,7 +8,10 @@ import com.miproyecto.backend.compra.dto.CompraResponse;
 import com.miproyecto.backend.compra.model.Compra;
 import com.miproyecto.backend.compra.model.Compra.Estado;
 import com.miproyecto.backend.compra.model.Compra.MetodoPago;
+import com.miproyecto.backend.compra.model.CompraEvento;
+import com.miproyecto.backend.compra.model.CompraEvento.Origen;
 import com.miproyecto.backend.compra.model.DetalleCompra;
+import com.miproyecto.backend.compra.repository.CompraEventoRepository;
 import com.miproyecto.backend.compra.repository.CompraRepository;
 import com.miproyecto.backend.compra.repository.DetalleCompraRepository;
 import com.miproyecto.backend.compra.wompi.Transaccion;
@@ -29,19 +32,23 @@ import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Limit;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-/** RF-16 · Compras y sus cambios de estado. Todo cambio bloquea antes la fila del cliente, igual que el carrito. */
+/** RF-16 y RF-17 · Compras, sus cambios de estado y su historial. Todo cambio bloquea antes la fila del cliente, igual que el carrito. */
 @Service
 @Transactional
 public class CompraService {
     static final Duration VIGENCIA = Duration.ofMinutes(30);
+    /** RF-17 RN-7 y RN-8. */
+    static final Duration ESPERA = Duration.ofMinutes(2), SIN_PAGO = Duration.ofHours(1), SEGUIMIENTO = Duration.ofHours(2);
     private static final Logger log = LoggerFactory.getLogger(CompraService.class);
     private final CompraRepository compras;
     private final DetalleCompraRepository detalles;
+    private final CompraEventoRepository eventos;
     private final CarritoService carrito;
     private final CarritoItemRepository items;
     private final UsuarioRepository usuarios;
@@ -50,9 +57,9 @@ public class CompraService {
     private final LicenciaRepository licencias;
     private final WompiClient wompi;
 
-    public CompraService(CompraRepository compras, DetalleCompraRepository detalles, CarritoService carrito, CarritoItemRepository items,
-            UsuarioRepository usuarios, TipografiaRepository tipografias, VarianteRepository variantes, LicenciaRepository licencias, WompiClient wompi) {
-        this.compras = compras; this.detalles = detalles; this.carrito = carrito; this.items = items; this.usuarios = usuarios;
+    public CompraService(CompraRepository compras, DetalleCompraRepository detalles, CompraEventoRepository eventos,
+            CarritoService carrito, CarritoItemRepository items, UsuarioRepository usuarios, TipografiaRepository tipografias, VarianteRepository variantes, LicenciaRepository licencias, WompiClient wompi) {
+        this.compras = compras; this.detalles = detalles; this.eventos = eventos; this.carrito = carrito; this.items = items; this.usuarios = usuarios;
         this.tipografias = tipografias; this.variantes = variantes; this.licencias = licencias; this.wompi = wompi;
     }
 
@@ -68,7 +75,7 @@ public class CompraService {
         for (Compra anterior : compras.findAllByUsuario_UsernameIgnoreCaseAndEstado(username, Estado.PENDIENTE)) {      // RN-11
             if (anterior.getTransaccionId() != null)
                 throw error(HttpStatus.CONFLICT, "Tienes un pago en proceso. Espera a que se confirme antes de iniciar otro.");
-            anterior.setEstado(Estado.CANCELADA);
+            cambiar(anterior, Estado.CANCELADA, "Reemplazada por una compra nueva", Origen.TIENDA);
         }
 
         Compra compra = new Compra();
@@ -77,47 +84,78 @@ public class CompraService {
         compra.setReferenciaPago("TTS-" + UUID.randomUUID());
         boolean gratis = total.signum() == 0;                                                                         // RN-12
         String url = gratis ? null : wompi.urlPago(compra.getReferenciaPago(), total, Instant.now().plus(VIGENCIA));
-        if (gratis) { compra.setEstado(Estado.PAGADA); compra.setFechaPago(OffsetDateTime.now()); }
-        compras.save(compra);
+        compras.save(compra);                                                                                         // RF-17 RN-1
+        eventos.save(new CompraEvento(compra, null, Origen.TIENDA, null, null, "Compra creada"));
         List<DetalleCompra> lineas = detalles.saveAll(c.items().stream().map(i -> detalle(compra, i)).toList());
-        if (gratis) quitarDelCarrito(usuario, lineas);
+        if (gratis) {
+            compra.setFechaPago(OffsetDateTime.now());
+            cambiar(compra, Estado.PAGADA, "Compra gratuita", Origen.TIENDA);
+            quitarDelCarrito(usuario, lineas);
+        }
         return respuesta(compra, lineas, url);
     }
 
     /** RN-7 a RN-10 · {@code t} viene siempre de una consulta a Wompi, nunca del navegador ni del cuerpo del webhook. */
-    public void aplicar(Transaccion t) {
+    public void aplicar(Transaccion t, Origen origen) {
         String username = compras.usernameDeReferencia(t.reference()).orElse(null);
         if (username == null) { log.warn("Transacción de Wompi {} sin compra asociada", t.id()); return; }
         Usuario usuario = usuarios.findForUpdateByUsername(username).orElseThrow();
+        if (eventos.existsByTransaccionIdAndEstadoPasarela(t.id(), t.status())) return;                               // RF-17 RN-5
         Compra compra = compras.findByReferenciaPago(t.reference()).orElseThrow();
+        Estado anterior = compra.getEstado(), nuevo = null;
+        String motivo = "No cambia la compra";
+        boolean misma = t.id().equals(compra.getTransaccionId()), pagada = anterior == Estado.PAGADA;
+        boolean otraEnProceso = anterior == Estado.PENDIENTE && compra.getTransaccionId() != null && !misma;
+
         if (!Objects.equals(t.amountInCents(), WompiClient.centavos(compra.getTotal())) || !compra.getMoneda().equals(t.currency())) {
             log.error("La transacción {} no coincide en importe o moneda con la compra {}", t.id(), compra.getCompraId());
-            return;
-        }
-        boolean misma = t.id().equals(compra.getTransaccionId()), pagada = compra.getEstado() == Estado.PAGADA;
-        boolean enProceso = compra.getEstado() == Estado.PENDIENTE;
-        switch (t.status()) {
+            motivo = "Importe o moneda distintos a los de la compra";
+        } else switch (String.valueOf(t.status())) {
             case "APPROVED" -> {
-                if (pagada && !misma) log.error("La compra {} recibió un segundo pago: transacción {}", compra.getCompraId(), t.id());
-                if (pagada || misma && compra.getEstado() == Estado.CANCELADA) return;
-                registrar(compra, t, Estado.PAGADA);
-                compra.setFechaPago(OffsetDateTime.now());
-                quitarDelCarrito(usuario, detalles.findAllByCompra_CompraIdOrderByDetalleIdAsc(compra.getCompraId()));
+                if (pagada && !misma) {
+                    log.error("La compra {} recibió un segundo pago: transacción {}", compra.getCompraId(), t.id());
+                    motivo = "Segundo pago de una compra ya pagada";
+                } else if (!pagada && !(misma && anterior == Estado.CANCELADA)) nuevo = Estado.PAGADA;
             }
-            case "PENDING" -> { if (!pagada && (!misma || enProceso)) registrar(compra, t, Estado.PENDIENTE); }
-            case "DECLINED", "ERROR" -> {
-                boolean otraEnProceso = enProceso && compra.getTransaccionId() != null && !misma;
-                if (!pagada && !otraEnProceso) registrar(compra, t, Estado.FALLIDA);
-            }
-            case "VOIDED" -> { if (misma || !pagada) registrar(compra, t, Estado.CANCELADA); }
-            default -> log.warn("Estado de Wompi desconocido: {}", t.status());
+            case "PENDING" -> { if (!pagada && (!misma || anterior == Estado.PENDIENTE)) nuevo = Estado.PENDIENTE; }
+            case "DECLINED", "ERROR" -> { if (!pagada && !otraEnProceso) nuevo = Estado.FALLIDA; }
+            case "VOIDED" -> { if (misma || !pagada && !otraEnProceso) nuevo = Estado.CANCELADA; }                    // RF-17 RN-10
+            default -> { log.warn("Estado de Wompi desconocido: {}", t.status()); return; }
         }
+        if (nuevo != null) { registrar(compra, t, nuevo); motivo = null; }
+        if (nuevo == Estado.PAGADA) {
+            compra.setFechaPago(OffsetDateTime.now());
+            quitarDelCarrito(usuario, detalles.findAllByCompra_CompraIdOrderByDetalleIdAsc(compra.getCompraId()));
+        }
+        eventos.save(new CompraEvento(compra, anterior, origen, t.id(), t.status(), motivo));                         // RF-17 RN-2 y RN-3
     }
 
+    /** Lo necesario para buscar una compra en Wompi sin dejar filas bloqueadas. {@code vencida} = ya no se puede empezar a pagar. */
+    public record EnRevision(Long id, String referencia, String transaccionId, boolean vencida) {}
+
     @Transactional(readOnly = true)
-    public List<String> transaccionesEnProceso(String username) {
-        return compras.findAllByUsuario_UsernameIgnoreCaseAndEstado(username, Estado.PENDIENTE).stream()
-                .map(Compra::getTransaccionId).filter(Objects::nonNull).toList();
+    public List<EnRevision> pendientes(String username) {
+        return compras.findAllByUsuario_UsernameIgnoreCaseAndEstado(username, Estado.PENDIENTE).stream().map(CompraService::enRevision).toList();
+    }
+
+    /** RF-17 RN-7. */
+    @Transactional(readOnly = true)
+    public List<EnRevision> porRevisar() {
+        OffsetDateTime ahora = OffsetDateTime.now();
+        return compras.porRevisar(ahora.minus(SEGUIMIENTO), ahora.minus(ESPERA), Limit.of(100)).stream().map(CompraService::enRevision).toList();
+    }
+
+    private static EnRevision enRevision(Compra c) {
+        return new EnRevision(c.getCompraId(), c.getReferenciaPago(), c.getTransaccionId(), c.getFecha().isBefore(OffsetDateTime.now().minus(SIN_PAGO)));
+    }
+
+    /** RF-17 RN-8 · Solo después de comprobar en Wompi que no hay ningún pago. */
+    public void cancelarSinPago(String referencia) {
+        String username = compras.usernameDeReferencia(referencia).orElseThrow();
+        usuarios.findForUpdateByUsername(username).orElseThrow();
+        Compra compra = compras.findByReferenciaPago(referencia).orElseThrow();
+        if (compra.getEstado() == Estado.PENDIENTE && compra.getTransaccionId() == null)
+            cambiar(compra, Estado.CANCELADA, "Venció sin ningún pago", Origen.REVISION);
     }
 
     @Transactional(readOnly = true)
@@ -131,6 +169,13 @@ public class CompraService {
     private CompraResponse propia(Optional<Compra> compra) {
         Compra c = compra.orElseThrow(() -> error(HttpStatus.NOT_FOUND, "No encontramos esta compra"));
         return respuesta(c, detalles.findAllByCompra_CompraIdOrderByDetalleIdAsc(c.getCompraId()), null);
+    }
+
+    /** RF-17 RN-2 · Cambio decidido por la tienda, con su historial. */
+    private void cambiar(Compra compra, Estado nuevo, String motivo, Origen origen) {
+        Estado anterior = compra.getEstado();
+        compra.setEstado(nuevo);
+        eventos.save(new CompraEvento(compra, anterior, origen, null, null, motivo));
     }
 
     private static void registrar(Compra compra, Transaccion t, Estado estado) {

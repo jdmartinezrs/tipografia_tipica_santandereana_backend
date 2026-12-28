@@ -71,6 +71,7 @@ Cada requisito se desarrolla con su spec en `docs/specs/` (primero la spec, lueg
 | RF-12 a RF-15 · Carrito de compras | En `develop` | [RF-12-15](docs/specs/RF-12-15-carrito.md) |
 | Fuentes gratuitas | En `develop` | [Fuentes gratuitas](docs/specs/fuentes-gratuitas.md) |
 | RF-16 · Pagos externos seguros | En `develop` | [RF-16](docs/specs/RF-16-pagos.md) |
+| RF-17 · Registro y estado de la compra | En `feature/backAuditoriaRF17` | [RF-17](docs/specs/RF-17-estado-compra.md) · [auditoría](docs/auditorias/RF-17-estado-compra.md) |
 | RNF-01 · Tratamiento de datos personales | En `develop` | [RNF-01](docs/specs/RNF-01-tratamiento-datos.md) |
 | Registro, usuarios y administración de tipografías | En `develop` (anteriores a las specs) | — |
 
@@ -266,6 +267,16 @@ El ambiente (prueba o producción) sale del prefijo de las claves; si se mezclan
 
 Script: `pagos_postgresql.sql`. Sin él, la aplicación no arranca (`missing column [transaccion_id]`).
 
+### RF-17 · Registro y estado de la compra
+
+- Toda compra empieza `PENDIENTE` y pasa a `PAGADA`, `FALLIDA` o `CANCELADA` según Wompi. Las gratuitas pasan a `PAGADA` en la misma transacción.
+- **Historial:** `compra_evento` guarda cada cambio, los intentos rechazados y los pagos dobles o con otro importe. La base de datos impide modificarlo o borrarlo.
+- **Pagos sin aviso:** cada 5 minutos (`app.wompi.revision-ms`), y antes de iniciar otra compra, se buscan en Wompi los pagos de las compras pendientes. Las que no tienen ninguno se cancelan 1 hora después de crearse.
+
+Para ver la historia de una compra: `SELECT * FROM compra_evento WHERE compra_id = 1 ORDER BY evento_id;`
+
+Script: `compra_evento_postgresql.sql`. Sin él, la aplicación no arranca (`missing table [compra_evento]`).
+
 ### Administración de tipografías
 
 - Crear tipografías, listarlas con búsqueda (las recién agregadas primero, igual que en el catálogo), ver su detalle y publicarlas u ocultarlas.
@@ -308,6 +319,7 @@ Como Hibernate solo valida el esquema, cada requisito que cambia tablas trae un 
 | 10 | `precios_validos_postgresql.sql` | RF-15 |
 | 11 | `fuentes_gratuitas_postgresql.sql` | Fuentes gratuitas |
 | 12 | `pagos_postgresql.sql` | RF-16 |
+| 13 | `compra_evento_postgresql.sql` | RF-17 |
 
 ```powershell
 psql -U juan_admin -d tipografia_tipica_santander -f src/main/resources/db/carrito_postgresql.sql

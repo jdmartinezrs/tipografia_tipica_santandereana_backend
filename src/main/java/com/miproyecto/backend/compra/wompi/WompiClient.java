@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -32,6 +33,7 @@ import tools.jackson.databind.JsonNode;
 public class WompiClient {
     static final String CHECKOUT = "https://checkout.wompi.co/p/";
     static final String MONEDA = "COP";
+    private static final String SIN_CONSULTA = "No pudimos consultar el pago. Inténtalo de nuevo en unos minutos.";
     private static final Logger log = LoggerFactory.getLogger(WompiClient.class);
     private final RestClient client;
     private final String publicKey, integritySecret, eventsSecret, urlRegreso;
@@ -129,9 +131,26 @@ public class WompiClient {
             return Optional.empty();
         } catch (RestClientException ex) {
             log.error("No se pudo consultar la transacción en Wompi: {}", ex.getClass().getSimpleName()); // sin el cuerpo de la respuesta
-            throw noDisponible("No pudimos consultar el pago. Inténtalo de nuevo en unos minutos.");
+            throw noDisponible(SIN_CONSULTA);
         }
     }
+
+    @JsonIgnoreProperties(ignoreUnknown = true) record Lista(List<Transaccion> data) {}
+
+    /** RF-17 RN-6 · Todos los intentos de pago de una compra, aunque no haya llegado ningún aviso. */
+    public List<Transaccion> buscarPorReferencia(String referencia) {
+        exigirClaves();
+        try {
+            Lista r = client.get().uri("/transactions?reference={r}", referencia).retrieve().body(Lista.class);
+            if (r == null || r.data() == null) throw noDisponible(SIN_CONSULTA);                    // no confundir con "sin pagos"
+            return r.data().stream().filter(t -> referencia.equals(t.reference())).toList();
+        } catch (RestClientException ex) {
+            log.error("No se pudo buscar la compra en Wompi: {}", ex.getClass().getSimpleName());
+            throw noDisponible(SIN_CONSULTA);
+        }
+    }
+
+    public boolean configurado() { return configurado; }
 
     public static long centavos(BigDecimal total) { return total.movePointRight(2).longValueExact(); }
 
