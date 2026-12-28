@@ -308,6 +308,7 @@ Script: `cupones_postgresql.sql`. Sin él, la aplicación no arranca (`missing t
 | POST | `/api/admin/tipografias` | Crea `{nombre, descripcion, artistaId, categoriaId, precioFamilia, gratuita}` (201) |
 | PATCH | `/api/admin/tipografias/{id}/gratuita` | `{gratuita, precio, precioFamilia}`. Los precios solo se usan al quitar la marca |
 | PATCH | `/api/admin/tipografias/{id}/estado` | `{estado: PUBLICADA\|OCULTA}` |
+| PUT | `/api/admin/tipografias/{id}/precios` | `{pesos: [{id, precio}], precioFamilia}`. Solo los pesos que cambian; familia nula = no se vende completa. Spec: [precios](docs/specs/precios-fuentes.md) |
 | POST | `/api/admin/tipografias/{id}/variantes` | Multipart: `files` (uno o más), `precio` (no hace falta si es gratuita), `precios` opcional |
 | GET | `/api/admin/artistas` | Artistas para los formularios |
 | GET | `/api/admin/categorias` | Categorías para los formularios |

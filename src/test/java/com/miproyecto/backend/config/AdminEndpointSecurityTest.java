@@ -4,6 +4,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.miproyecto.backend.tipografia.controller.AdminCatalogController;
@@ -42,7 +43,17 @@ class AdminEndpointSecurityTest {
                 () -> post("/api/admin/tipografias").contentType("application/json")
                         .content("{\"nombre\":\"Roboto\",\"artistaId\":1,\"categoriaId\":2}"),
                 () -> patch("/api/admin/tipografias/1/estado").contentType("application/json")
-                        .content("{\"estado\":\"OCULTA\"}"));
+                        .content("{\"estado\":\"OCULTA\"}"),
+                () -> put("/api/admin/tipografias/1/precios").contentType("application/json")
+                        .content("{\"pesos\":[{\"id\":3,\"precio\":60}],\"precioFamilia\":null}"));
+    }
+
+    // Precios de una fuente · RN-3 y RN-4
+    @Test void rejectsInvalidPrices() throws Exception {
+        for (String pesos : List.of("null", "[null]", "[{\"id\":3}]", "[{\"precio\":5}]", "[{\"id\":3,\"precio\":0}]", "[{\"id\":3,\"precio\":1.999}]"))
+            mvc.perform(put("/api/admin/tipografias/1/precios").contentType("application/json").content("{\"pesos\":" + pesos + "}")
+                    .with(jwt().authorities(List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))))).andExpect(status().isBadRequest());
+        org.mockito.Mockito.verifyNoInteractions(tipografiaAdminService);
     }
 
     @Test void allAdminEndpointsRejectMissingTokenAndClientRole() throws Exception {
