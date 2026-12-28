@@ -84,6 +84,20 @@ class WompiClientTest {
         assertEquals(6, Arrays.stream(Transaccion.class.getRecordComponents()).count());
     }
 
+    // RF-17 RN-6 y RN-9
+    @Test void buscaPorReferenciaYNoConfundeUnaFallaConQueNoHayPagos() {
+        String url = "https://sandbox.wompi.co/v1/transactions?reference=TTS-1";
+        server.expect(requestTo(url)).andExpect(header("Authorization", "Bearer prv_test_b")).andRespond(withSuccess("""
+                {"data":[{"id":"t-1","status":"DECLINED","reference":"TTS-1"},{"id":"t-2","status":"APPROVED","reference":"OTRA"}],"meta":{}}""", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(url)).andRespond(withSuccess("{\"data\":[],\"meta\":{}}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(url)).andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(url)).andRespond(withStatus(HttpStatus.NOT_FOUND));
+        assertEquals(java.util.List.of("t-1"), wompi.buscarPorReferencia("TTS-1").stream().map(Transaccion::id).toList());
+        assertTrue(wompi.buscarPorReferencia("TTS-1").isEmpty());
+        for (int i = 0; i < 2; i++)
+            assertEquals(503, assertThrows(ResponseStatusException.class, () -> wompi.buscarPorReferencia("TTS-1")).getStatusCode().value());
+    }
+
     // RN-14
     @Test void distingueUnaTransaccionInexistenteDeUnaFalla() {
         server.expect(requestTo("https://sandbox.wompi.co/v1/transactions/x")).andRespond(withStatus(HttpStatus.NOT_FOUND));

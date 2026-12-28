@@ -22,9 +22,9 @@
 | RN-6 | El webhook solo se atiende si su firma es válida (401 si no), comparada en tiempo constante. |
 | RN-7 | Ni el webhook ni el regreso del cliente deciden el resultado: solo aportan el id de la transacción. El estado, la referencia, el importe y la moneda se consultan a Wompi de servidor a servidor. La firma no cubre la referencia, así que no basta con ella. |
 | RN-8 | Una compra solo pasa a `PAGADA` si Wompi la aprobó por el **mismo importe y moneda**. Si no coinciden, no cambia y queda un error en el log. |
-| RN-9 | Repetir un aviso no tiene efecto. Un rechazo atrasado no deshace una compra pagada; solo la anulación de esa misma transacción la pasa a `CANCELADA`. |
+| RN-9 | Repetir un aviso no tiene efecto. Un rechazo atrasado no deshace una compra pagada; solo la anulación de esa misma transacción la pasa a `CANCELADA`. El historial está en [RF-17](RF-17-estado-compra.md). |
 | RN-10 | Al aprobarse el pago, salen del carrito los productos comprados. Si se rechaza, el carrito queda igual. |
-| RN-11 | Con un pago en proceso (por ejemplo, PSE) no se puede iniciar otro (409). Las compras que nunca llegaron a tener transacción se cancelan al iniciar una nueva; si aun así se pagan, el pago cuenta. |
+| RN-11 | Con un pago en proceso (por ejemplo, PSE) no se puede iniciar otro (409). Las compras sin ningún pago en Wompi (RF-17 RN-6) se cancelan al iniciar una nueva; si aun así se pagan, el pago cuenta. |
 | RN-12 | Si el total es $0 (fuentes gratuitas con licencia personal), la compra queda `PAGADA` sin pasar por la pasarela. |
 | RN-13 | Cada cliente solo ve sus compras (404 en otro caso). |
 | RN-14 | Sin las claves de Wompi la aplicación funciona, pero pagar responde 503. Si Wompi no responde, el webhook devuelve 503 para que lo reintente. |
