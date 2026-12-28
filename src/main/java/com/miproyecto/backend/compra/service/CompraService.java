@@ -201,6 +201,7 @@ public class CompraService {
         d.setTipografia(tipografias.getReferenceById(i.tipografiaId()));
         d.setEsFamilia(i.tipo() == Tipo.FAMILIA);
         if (!d.isEsFamilia()) d.setVariante(variantes.getReferenceById(i.pesos().get(0).id()));
+        i.pesos().forEach(p -> d.getPesos().add(variantes.getReferenceById(p.id())));                                 // RF-24 RN-2
         d.setLicencia(licencias.getReferenceById(i.licenciaId()));
         d.setPrecioBase(i.precioBase());
         d.setPrecioLicencia(i.precioLicencia());

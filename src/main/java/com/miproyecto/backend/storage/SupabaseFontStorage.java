@@ -36,6 +36,15 @@ public class SupabaseFontStorage implements FontStorage {
     }
 
     @Override
+    public byte[] read(String bucket, String key) {
+        return restClient.get().uri(storageUri(objectPath(bucket, key)))
+                .header("apikey", properties.getSecretKey())
+                .retrieve().onStatus(HttpStatusCode::isError,
+                        (request, response) -> throwStorageException(response, key))
+                .body(byte[].class);
+    }
+
+    @Override
     @SuppressWarnings("unchecked")
     public String signedUrl(String bucket, String key, int seconds) {
         Map<String, Object> response = restClient.post().uri(storageUri("/object/sign/" + encodePath(bucket) + "/" + encodePath(key)))

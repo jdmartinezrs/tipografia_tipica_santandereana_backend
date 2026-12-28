@@ -24,6 +24,9 @@ public class DetalleCompra {
     @Column(name = "porcentaje_artista", nullable = false, precision = 5, scale = 2) private BigDecimal porcentajeArtista = new BigDecimal("60.00");
     @Column(name = "regalia_artista", nullable = false, precision = 12, scale = 2) private BigDecimal regaliaArtista;
     @Column(name = "regalia_casa", nullable = false, precision = 12, scale = 2) private BigDecimal regaliaCasa;
+    /** RF-24 RN-2 · Pesos incluidos al comprar. No cambia aunque la familia crezca. */
+    @ManyToMany @JoinTable(name = "detalle_compra_peso", joinColumns = @JoinColumn(name = "detalle_id"), inverseJoinColumns = @JoinColumn(name = "variante_id"))
+    private java.util.Set<Variante> pesos = new java.util.LinkedHashSet<>();
     public DetalleCompra() {}
     public Long getDetalleId() { return detalleId; }
     public void setDetalleId(Long v) { detalleId = v; }
@@ -33,6 +36,7 @@ public class DetalleCompra {
     public void setTipografia(Tipografia v) { tipografia = v; }
     public Variante getVariante() { return variante; }
     public void setVariante(Variante v) { variante = v; }
+    public java.util.Set<Variante> getPesos() { return pesos; }
     public boolean isEsFamilia() { return esFamilia; }
     public void setEsFamilia(boolean v) { esFamilia = v; }
     public Licencia getLicencia() { return licencia; }
