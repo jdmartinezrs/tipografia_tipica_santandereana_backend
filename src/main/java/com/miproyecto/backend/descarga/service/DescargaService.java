@@ -36,7 +36,7 @@ public class DescargaService {
         this.biblioteca = biblioteca; this.storage = storage; this.supabase = supabase;
     }
 
-    public Entrega preparar(String username, Long detalleId, Long archivoId) {
+    public Entrega preparar(String username, Long detalleId, Long archivoId, String ip) {
         Permiso permiso = biblioteca.autorizar(username, detalleId, archivoId);
         if (recientes.get(username.toLowerCase(java.util.Locale.ROOT), u -> new AtomicInteger()).incrementAndGet() > MAXIMO)
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Hiciste muchas descargas seguidas. Inténtalo de nuevo en unos minutos.");
@@ -51,7 +51,7 @@ public class DescargaService {
                     zip.closeEntry();
                 }
             }
-            biblioteca.registrar(detalleId, permiso.archivos());
+            biblioteca.registrar(detalleId, permiso.archivos(), ip);                                                 // RF-25 RN-12
             return archivoId != null ? new Entrega(permiso.archivos().get(0).nombre(), "application/octet-stream", temporal)
                     : new Entrega(permiso.slug() + ".zip", "application/zip", temporal);
         } catch (IOException | RuntimeException e) {

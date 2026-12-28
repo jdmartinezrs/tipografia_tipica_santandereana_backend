@@ -1,4 +1,4 @@
-# RF-23 y RF-24 · Mis fuentes y descargas
+# RF-23 a RF-25 · Mis fuentes, descargas y su auditoría
 
 **Estado:** en desarrollo · Resuelve el hallazgo 4 de la [auditoría de RF-17](../auditorias/RF-17-estado-compra.md).
 
@@ -6,6 +6,7 @@
 
 - **RF-23:** el cliente ve en «Mis fuentes» todo lo que compró, con licencias, fechas e historial de transacciones. Solo compras pagadas.
 - **RF-24:** solo se descargan archivos de compras pagadas. Un peso autoriza ese peso; una familia, los pesos que tenía al comprarla.
+- **RF-25:** cada archivo descargado queda registrado con usuario, archivo, fecha y hora, e IP de origen.
 
 ## Reglas
 
@@ -19,9 +20,12 @@
 | RN-6 | Los archivos salen por el servidor, nunca con un enlace al almacenamiento: no hay una dirección que se pueda compartir. |
 | RN-7 | Se descarga un archivo suelto o todo el producto en ZIP. Incluye los formatos que tenga ese peso hoy, también los corregidos después. |
 | RN-8 | Lo comprado se sigue descargando aunque la fuente se oculte del catálogo. |
-| RN-9 | Cada archivo entregado queda registrado en `descarga` (cliente, archivo, compra y fecha). No se guarda la IP. |
+| RN-9 | Cada archivo queda registrado en `descarga`: cliente, archivo, compra, fecha y hora, e IP. Un ZIP deja una fila por archivo. |
 | RN-10 | Máximo 30 descargas por cliente cada 10 minutos (429). Un ZIP cuenta como una. |
 | RN-11 | Las familias vendidas antes de este cambio se completan con los pesos cuyo primer archivo se subió antes de la compra. |
+| RN-12 | El registro se guarda antes de entregar: si no se puede registrar, no hay descarga. Por eso también consta una descarga que el cliente cancele a la mitad. |
+| RN-13 | La auditoría solo admite filas nuevas: la base de datos impide modificarlas o borrarlas. |
+| RN-14 | La IP es un dato personal: se usa solo para seguridad y control de licencias, como informa la [política](RNF-01-tratamiento-datos.md) (sección 3), y no se muestra en «Mis fuentes». Detrás de un proxy hay que configurar `server.forward-headers-strategy=native`; si no, se guardaría la IP del proxy. |
 
 ## Rutas (`CLIENTE`)
 
@@ -39,7 +43,8 @@ Script: `mis_fuentes_postgresql.sql`.
 | RF-23 CA-1 | `BibliotecaServiceTest`, `my-fonts-page.spec.ts` |
 | RF-24 CA-1 (bloqueo sin pago) | `BibliotecaServiceTest`, `MisFuentesControllerTest` |
 | RF-24 CA-2 (pesos históricos) | `CompraServiceTest`, `BibliotecaServiceTest` |
+| RF-25 CA-1 | `BibliotecaServiceTest`, `MisFuentesControllerTest` |
 
 ## Fuera de alcance
 
-Actualizar una familia pagando solo la diferencia, factura y RF-25.
+Actualizar una familia pagando solo la diferencia, factura y una pantalla para consultar la auditoría.

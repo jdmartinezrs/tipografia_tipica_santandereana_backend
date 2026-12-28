@@ -91,15 +91,16 @@ public class BibliotecaService {
         return new Permiso(slug, permitidos);
     }
 
-    /** RN-9. */
+    /** RF-25 RN-9 · Una fila por archivo, también en un ZIP. */
     @Transactional
-    public void registrar(Long detalleId, Collection<Permitido> entregados) {
+    public void registrar(Long detalleId, Collection<Permitido> entregados, String ip) {
         DetalleCompra d = detalles.findById(detalleId).orElseThrow();
         descargas.saveAll(entregados.stream().map(a -> {
             Descarga registro = new Descarga();
             registro.setUsuario(d.getCompra().getUsuario());
             registro.setDetalleCompra(d);
             registro.setFontFile(archivos.getReferenceById(a.id()));
+            registro.setIp(ip);
             return registro;
         }).toList());
     }

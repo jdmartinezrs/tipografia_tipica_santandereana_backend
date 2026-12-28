@@ -74,7 +74,7 @@ Cada requisito se desarrolla con su spec en `docs/specs/` (primero la spec, lueg
 | RF-16 · Pagos externos seguros | En `develop` | [RF-16](docs/specs/RF-16-pagos.md) |
 | RF-17 · Registro y estado de la compra | En `develop` | [RF-17](docs/specs/RF-17-estado-compra.md) · [auditoría](docs/auditorias/RF-17-estado-compra.md) |
 | RF-19 · Cupones y promociones | En `develop` | [RF-19](docs/specs/RF-19-cupones.md) |
-| RF-23 y RF-24 · Mis fuentes y descargas | En `feature/backMisFuentesRF23` | [RF-23-24](docs/specs/RF-23-24-mis-fuentes.md) |
+| RF-23 a RF-25 · Mis fuentes, descargas y auditoría | En `feature/backMisFuentesRF23` | [RF-23-25](docs/specs/RF-23-25-mis-fuentes.md) |
 | RNF-01 · Tratamiento de datos personales | En `develop` | [RNF-01](docs/specs/RNF-01-tratamiento-datos.md) |
 | Registro, usuarios y administración de tipografías | En `develop` (anteriores a las specs) | — |
 
@@ -298,16 +298,26 @@ Script: `compra_evento_postgresql.sql`. Sin él, la aplicación no arranca (`mis
 
 Script: `cupones_postgresql.sql`. Sin él, la aplicación no arranca (`missing table [carrito_cupon]`).
 
-### RF-23 y RF-24 · Mis fuentes y descargas
+### RF-23 a RF-25 · Mis fuentes, descargas y auditoría
 
 - **Pesos vendidos:** al crear una compra se guardan los pesos exactos de cada producto (`detalle_compra_peso`). Una familia no recibe los que se agreguen después.
 - **Permiso en cada descarga:** la compra debe ser del cliente (404) y estar pagada (403), y el archivo debe pertenecer a un peso comprado (403). Si el pago se anula, se bloquea.
-- **Entrega:** los archivos salen por el servidor, sueltos o en ZIP; no hay enlaces al almacenamiento. Cada uno queda en `descarga`, sin la IP. Máximo 30 descargas por cliente cada 10 minutos (429).
+- **Entrega:** los archivos salen por el servidor, sueltos o en ZIP; no hay enlaces al almacenamiento. Máximo 30 descargas por cliente cada 10 minutos (429).
+- **Auditoría (RF-25):** cada archivo queda en `descarga` con usuario, compra, fecha y hora, e IP. Si no se puede registrar, no se entrega. La base de datos impide modificarla o borrarla. Detrás de un proxy, configura `server.forward-headers-strategy=native` para guardar la IP real.
 
 | Método | Ruta | Acceso | Descripción |
 |---|---|---|---|
 | GET | `/api/mis-fuentes` | `CLIENTE` | Compras pagadas con sus fuentes, pesos y archivos |
 | GET | `/api/mis-fuentes/{detalleId}/descarga?archivo={id}` | `CLIENTE` | Un archivo; sin `archivo`, todo en ZIP |
+
+Para consultar la auditoría:
+
+```sql
+SELECT d.fecha, u.username, t.nombre, p.nombre AS peso, v.estilo, f.formato, d.ip, dc.compra_id
+FROM descarga d JOIN usuario u USING (usuario_id) JOIN font_file f USING (file_id) JOIN variante v USING (variante_id)
+JOIN peso p USING (peso_id) JOIN tipografia t ON t.tipografia_id = v.tipografia_id JOIN detalle_compra dc ON dc.detalle_id = d.detalle_id
+ORDER BY d.fecha DESC LIMIT 50;
+```
 
 Script: `mis_fuentes_postgresql.sql`. Completa las ventas anteriores. Sin él, la aplicación no arranca (`missing table [detalle_compra_peso]`).
 
@@ -356,7 +366,7 @@ Como Hibernate solo valida el esquema, cada requisito que cambia tablas trae un 
 | 12 | `pagos_postgresql.sql` | RF-16 |
 | 13 | `compra_evento_postgresql.sql` | RF-17 |
 | 14 | `cupones_postgresql.sql` | RF-19 |
-| 15 | `mis_fuentes_postgresql.sql` | RF-24 |
+| 15 | `mis_fuentes_postgresql.sql` | RF-24 y RF-25 |
 
 ```powershell
 psql -U juan_admin -d tipografia_tipica_santander -f src/main/resources/db/carrito_postgresql.sql
@@ -379,7 +389,7 @@ com.miproyecto.backend
 ├── ciudad/ departamento/ pais/   ubicación local (RF-04)
 ├── compra/        compras, pago con Wompi y webhook (RF-16)
 ├── cupon/         cupones de descuento (RF-19)
-├── descarga/      "Mis fuentes" y descargas protegidas (RF-23, RF-24)
+├── descarga/      "Mis fuentes" y descargas protegidas (RF-23 a RF-25)
 ├── licencia/      tipos de licencia
 ├── config/        seguridad, CORS, caché, errores y propiedades de Supabase
 ├── notificacion/  envío de correos con plantillas de la marca (RF-03, RF-04)

@@ -24,7 +24,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.server.ResponseStatusException;
 
-/** RF-23 y RF-24 (docs/specs/RF-23-24-mis-fuentes.md). */
+/** RF-23 a RF-25 (docs/specs/RF-23-25-mis-fuentes.md). */
 class BibliotecaServiceTest {
     private final DetalleCompraRepository detalles = mock(DetalleCompraRepository.class);
     private final FontFileRepository archivos = mock(FontFileRepository.class);
@@ -101,14 +101,21 @@ class BibliotecaServiceTest {
         verify(archivos, never()).findAllByVariante_VarianteIdIn(any());
     }
 
-    // RN-9
-    @Test void registraCadaArchivoEntregadoSinLaIp() {
+    // RF-25 CA-1
+    @Test void registraCadaArchivoConUsuarioFechaEIp() {
         List<Descarga> guardadas = new ArrayList<>();
         when(descargas.saveAll(any())).thenAnswer(x -> { guardadas.addAll(x.getArgument(0)); return guardadas; });
-        service.registrar(7L, service.autorizar("ana", 7L, null).archivos());
-        assertEquals(3, guardadas.size());
-        assertSame(familia, guardadas.get(0).getDetalleCompra());
-        assertNull(guardadas.get(0).getIp());
+        com.miproyecto.backend.usuario.model.Usuario ana = new com.miproyecto.backend.usuario.model.Usuario();
+        compra.setUsuario(ana);
+        when(archivos.getReferenceById(any())).thenAnswer(x -> todos.stream().filter(f -> f.getFileId().equals(x.getArgument(0))).findFirst().orElseThrow());
+        service.registrar(7L, service.autorizar("ana", 7L, null).archivos(), "2001:db8::7");
+        assertEquals(List.of(20L, 21L, 10L), guardadas.stream().map(d -> d.getFontFile().getFileId()).toList());
+        for (Descarga d : guardadas) {
+            assertSame(ana, d.getUsuario());
+            assertSame(familia, d.getDetalleCompra());
+            assertEquals("2001:db8::7", d.getIp());
+            assertNotNull(d.getFecha());
+        }
     }
 
     private Variante peso(long id, String nombre, int grosor, Estilo estilo) {

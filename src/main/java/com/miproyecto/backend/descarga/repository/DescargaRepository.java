@@ -1,6 +1,10 @@
 package com.miproyecto.backend.descarga.repository;
 
 import com.miproyecto.backend.descarga.model.Descarga;
-import org.springframework.data.jpa.repository.JpaRepository;
+import java.util.List;
+import org.springframework.data.repository.Repository;
 
-public interface DescargaRepository extends JpaRepository<Descarga, Long> {}
+/** RF-25 RN-13 · Solo permite agregar. */
+public interface DescargaRepository extends Repository<Descarga, Long> {
+    <S extends Descarga> List<S> saveAll(Iterable<S> registros);
+}
