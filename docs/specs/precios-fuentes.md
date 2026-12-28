@@ -1,6 +1,6 @@
 # Cambiar los precios de una fuente
 
-**Estado:** en desarrollo
+**Estado:** en `develop`
 
 ## Requisito
 
