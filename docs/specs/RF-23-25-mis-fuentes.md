@@ -1,6 +1,6 @@
 # RF-23 a RF-25 · Mis fuentes, descargas y su auditoría
 
-**Estado:** en desarrollo · Resuelve el hallazgo 4 de la [auditoría de RF-17](../auditorias/RF-17-estado-compra.md).
+**Estado:** en `develop` · Resuelve el hallazgo 4 de la [auditoría de RF-17](../auditorias/RF-17-estado-compra.md).
 
 ## Requisitos
 
