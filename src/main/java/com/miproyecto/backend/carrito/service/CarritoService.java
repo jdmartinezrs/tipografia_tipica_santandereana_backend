@@ -5,6 +5,7 @@ import com.miproyecto.backend.carrito.dto.CarritoResponse;
 import com.miproyecto.backend.carrito.dto.CarritoResponse.*;
 import com.miproyecto.backend.carrito.model.CarritoItem;
 import com.miproyecto.backend.carrito.repository.CarritoItemRepository;
+import com.miproyecto.backend.cupon.service.CuponService;
 import com.miproyecto.backend.licencia.repository.LicenciaRepository;
 import com.miproyecto.backend.tipografia.dto.CatalogoDetalleResponse;
 import com.miproyecto.backend.tipografia.dto.CatalogoDetalleResponse.LicenciaOpcion;
@@ -34,17 +35,17 @@ public class CarritoService {
     private final VarianteRepository variantes;
     private final LicenciaRepository licencias;
     private final CatalogoService catalogo;
+    private final CuponService cupones;
 
     public CarritoService(CarritoItemRepository items, UsuarioRepository usuarios, TipografiaRepository tipografias,
-            VarianteRepository variantes, LicenciaRepository licencias, CatalogoService catalogo) {
+            VarianteRepository variantes, LicenciaRepository licencias, CatalogoService catalogo, CuponService cupones) {
         this.items = items; this.usuarios = usuarios; this.tipografias = tipografias;
-        this.variantes = variantes; this.licencias = licencias; this.catalogo = catalogo;
+        this.variantes = variantes; this.licencias = licencias; this.catalogo = catalogo; this.cupones = cupones;
     }
 
     @Transactional(readOnly = true)
     public CarritoResponse ver(String username) {
-        return calcular(items.findAllByUsuario_UsuarioIdOrderByItemIdAsc(
-                usuarios.findByUsernameIgnoreCase(username).orElseThrow(CarritoService::sinUsuario).getUsuarioId()));
+        return calcular(usuarios.findByUsernameIgnoreCase(username).orElseThrow(CarritoService::sinUsuario).getUsuarioId());
     }
 
     public CarritoResponse agregar(String username, CarritoItemRequest r) {
@@ -72,7 +73,7 @@ public class CarritoService {
             completarFamilia(usuario, oferta, enVenta);
         }
         items.flush();
-        return calcular(items.findAllByUsuario_UsuarioIdOrderByItemIdAsc(usuario.getUsuarioId()));
+        return calcular(usuario.getUsuarioId());
     }
 
     public CarritoResponse cambiarLicencia(String username, Long itemId, Long licenciaId) {
@@ -81,14 +82,27 @@ public class CarritoService {
         exigirLicencia(catalogo.licenciasActivas(), licenciaId);
         item.setLicencia(licencias.getReferenceById(licenciaId));
         items.flush();
-        return calcular(items.findAllByUsuario_UsuarioIdOrderByItemIdAsc(usuario.getUsuarioId()));
+        return calcular(usuario.getUsuarioId());
     }
 
     public CarritoResponse quitar(String username, Long itemId) {
         Usuario usuario = bloquear(username);
         items.delete(propio(itemId, usuario));
         items.flush();
-        return calcular(items.findAllByUsuario_UsuarioIdOrderByItemIdAsc(usuario.getUsuarioId()));
+        return calcular(usuario.getUsuarioId());
+    }
+
+    /** RF-19 · Un cupón no válido no cambia el que estaba puesto. */
+    public CarritoResponse aplicarCupon(String username, String codigo) {
+        Long usuarioId = bloquear(username).getUsuarioId();
+        cupones.aplicar(usuarioId, codigo, calcular(usuarioId).items().stream().filter(i -> i.aviso() == null).toList());
+        return calcular(usuarioId);
+    }
+
+    public CarritoResponse quitarCupon(String username) {
+        Long usuarioId = bloquear(username).getUsuarioId();
+        cupones.quitar(usuarioId);
+        return calcular(usuarioId);
     }
 
     /** RN-12 · Con todos los pesos en el carrito se lleva la familia, salvo que esta cueste más que los pesos por separado. */
@@ -114,7 +128,8 @@ public class CarritoService {
 
     // --- RF-15 · Cálculo ---
 
-    private CarritoResponse calcular(List<CarritoItem> guardados) {
+    private CarritoResponse calcular(Long usuarioId) {
+        List<CarritoItem> guardados = items.findAllByUsuario_UsuarioIdOrderByItemIdAsc(usuarioId);
         List<LicenciaOpcion> activas = catalogo.licenciasActivas();
         Map<Long, LicenciaOpcion> licenciaPorId = activas.stream().collect(Collectors.toMap(LicenciaOpcion::id, Function.identity()));
         Map<Long, Optional<CatalogoDetalleResponse>> ofertas = new HashMap<>();
@@ -124,8 +139,13 @@ public class CarritoService {
         BigDecimal productos = sumar(comprables, Item::precioBase), extras = sumar(comprables, Item::precioLicencia);
         BigDecimal ahorro = sumar(comprables, i -> i.precioAnterior() == null ? BigDecimal.ZERO : i.precioAnterior().subtract(i.precioBase()));
         int fuentes = (int) lineas.stream().map(Item::tipografiaId).distinct().count();
-        return new CarritoResponse(lineas, sugerencias(comprables, ofertas, licenciaPorId),
-                new Resumen(fuentes, productos, extras, ahorro, productos.add(extras)), activas);
+        Optional<CuponService.Resultado> cupon = cupones.delCarrito(usuarioId, comprables);                               // RF-19
+        Map<Long, BigDecimal> descuentos = cupon.map(CuponService.Resultado::descuentos).orElse(Map.of());
+        List<Item> conCupon = lineas.stream().map(i -> i.conDescuento(descuentos.getOrDefault(i.id(), BigDecimal.ZERO))).toList();
+        BigDecimal descuento = sumar(conCupon, Item::descuento);
+        return new CarritoResponse(conCupon, sugerencias(comprables, ofertas, licenciaPorId),
+                new Resumen(fuentes, productos, extras, ahorro, descuento, productos.add(extras).subtract(descuento)), activas,
+                cupon.map(CuponService.Resultado::cupon).orElse(null));
     }
 
     private static Item linea(CarritoItem i, Optional<CatalogoDetalleResponse> oferta, Map<Long, LicenciaOpcion> licencias) {
@@ -138,7 +158,7 @@ public class CarritoService {
         if (pesos.isEmpty())                                                                           // RN-9
             return new Item(i.getItemId(), tipo, fuente.getTipografiaId(), fuente.getNombre(), fuente.getSlug(),
                     fuente.getArtista().getNombre(), List.of(), List.of(), licenciaId, BigDecimal.ZERO, null, 0,
-                    BigDecimal.ZERO, BigDecimal.ZERO, NO_DISPONIBLE);
+                    BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, NO_DISPONIBLE);
         CatalogoDetalleResponse o = oferta.orElseThrow();
         BigDecimal base = i.esFamilia() ? o.familia().precio() : pesos.get(0).precio();
         boolean ahorra = i.esFamilia() && o.familia().ahorro().signum() > 0;
@@ -148,7 +168,7 @@ public class CarritoService {
                 pesos.stream().map(v -> new Peso(v.id(), v.peso(), v.grosor(), v.estilo(), v.previewUrl())).toList(),
                 pesos.stream().flatMap(v -> v.formatos().stream()).distinct().toList(), licenciaId, base,
                 ahorra ? o.familia().sumaPesos() : null, ahorra ? o.familia().porcentajeAhorro() : 0, extra,
-                licencia == null ? BigDecimal.ZERO : base.add(extra), licencia == null ? LICENCIA_INACTIVA : null);
+                licencia == null ? BigDecimal.ZERO : base.add(extra), BigDecimal.ZERO, licencia == null ? LICENCIA_INACTIVA : null);
     }
 
     /** RN-6 y RN-7. */

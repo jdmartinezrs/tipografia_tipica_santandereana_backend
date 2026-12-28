@@ -20,6 +20,18 @@ public interface CompraRepository extends JpaRepository<Compra, Long> {
             + "or (c.estado <> com.miproyecto.backend.compra.model.Compra.Estado.PAGADA and c.fecha > :desde)) order by c.fecha")
     List<Compra> porRevisar(OffsetDateTime desde, OffsetDateTime hasta, Limit limite);
 
+    /** RF-19 RN-6 · Pagadas, más las pendientes de otros clientes: la propia se reemplaza al iniciar otra compra. */
+    @Query("select count(c) from Compra c where c.cuponId = :cuponId and (c.estado = com.miproyecto.backend.compra.model.Compra.Estado.PAGADA "
+            + "or (c.estado = com.miproyecto.backend.compra.model.Compra.Estado.PENDIENTE and c.usuario.usuarioId <> :usuarioId))")
+    long usosDelCupon(Long cuponId, Long usuarioId);
+
+    long countByCuponIdAndUsuario_UsuarioIdAndEstado(Long cuponId, Long usuarioId, Compra.Estado estado);
+
+    /** Filas [cuponId, cantidad]. */
+    @Query("select c.cuponId, count(c) from Compra c where c.cuponId in :ids "
+            + "and c.estado = com.miproyecto.backend.compra.model.Compra.Estado.PAGADA group by c.cuponId")
+    List<Object[]> usosPagados(List<Long> ids);
+
     /** Sin cargar la compra: primero se bloquea al cliente y después se lee. */
     @Query("select c.usuario.username from Compra c where c.referenciaPago = :referencia")
     Optional<String> usernameDeReferencia(String referencia);

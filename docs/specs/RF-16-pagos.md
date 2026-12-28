@@ -17,7 +17,7 @@
 | RN-1 | "Ir a pagar" crea la compra en el servidor y lleva al cliente a Wompi. La plataforma no tiene ningún campo para datos de tarjeta, ni los recibe, guarda o escribe en los logs. |
 | RN-2 | El importe se recalcula con el carrito vigente (RF-15) en la misma transacción que crea la compra, con la fila del cliente bloqueada. El navegador envía el total que mostró **solo para compararlo**: si cambió, responde 409 y hay que revisar el carrito. |
 | RN-3 | No se puede pagar un carrito vacío (400) ni uno con productos que tengan aviso (409). |
-| RN-4 | La compra guarda sus importes y el reparto entre artista y casa (70 % / 30 %). Un cambio de precio posterior no la altera. |
+| RN-4 | La compra guarda sus importes y el reparto entre artista y casa (60 % / 40 %, sobre lo cobrado; ver [RF-19](RF-19-cupones.md)). Un cambio de precio posterior no la altera. |
 | RN-5 | La dirección de pago lleva una referencia única e impredecible, vence en 30 minutos y va firmada con SHA-256: si alguien cambia el importe, Wompi la rechaza. No incluye datos personales. |
 | RN-6 | El webhook solo se atiende si su firma es válida (401 si no), comparada en tiempo constante. |
 | RN-7 | Ni el webhook ni el regreso del cliente deciden el resultado: solo aportan el id de la transacción. El estado, la referencia, el importe y la moneda se consultan a Wompi de servidor a servidor. La firma no cubre la referencia, así que no basta con ella. |

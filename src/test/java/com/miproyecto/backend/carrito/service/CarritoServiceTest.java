@@ -13,6 +13,7 @@ import com.miproyecto.backend.carrito.dto.CarritoResponse.Tipo;
 import com.miproyecto.backend.carrito.model.CarritoItem;
 import com.miproyecto.backend.carrito.repository.CarritoItemRepository;
 import com.miproyecto.backend.categoria.model.Categoria;
+import com.miproyecto.backend.cupon.service.CuponService;
 import com.miproyecto.backend.licencia.model.Licencia;
 import com.miproyecto.backend.licencia.repository.LicenciaRepository;
 import com.miproyecto.backend.peso.model.Peso;
@@ -37,8 +38,9 @@ class CarritoServiceTest {
     private final VarianteRepository variantes = mock(VarianteRepository.class);
     private final FontFileRepository archivos = mock(FontFileRepository.class);
     private final LicenciaRepository licencias = mock(LicenciaRepository.class);
+    private final CuponService cupones = mock(CuponService.class);
     private final CarritoService service = new CarritoService(items, usuarios, tipografias, variantes, licencias,
-            new CatalogoService(tipografias, variantes, archivos, licencias));
+            new CatalogoService(tipografias, variantes, archivos, licencias), cupones);
     private final List<CarritoItem> guardados = new ArrayList<>();
     private final Tipografia londrina = mock(Tipografia.class);
     private final Usuario ana = usuario(1), luis = usuario(2);
@@ -79,6 +81,25 @@ class CarritoServiceTest {
         });
         doAnswer(x -> guardados.remove((CarritoItem) x.getArgument(0))).when(items).delete(any());
         doAnswer(x -> { ((Iterable<CarritoItem>) x.getArgument(0)).forEach(guardados::remove); return null; }).when(items).deleteAll(any());
+    }
+
+    // RF-19
+    @Test void elCuponDescuentaDelTotalYSoloMiraLoComprable() {
+        var c = pesos(COMERCIAL, 11, 12);
+        long primero = c.items().get(0).id();
+        when(cupones.delCarrito(eq(1L), any())).thenReturn(Optional.of(new CuponService.Resultado(
+                new CarritoResponse.CuponAplicado(7L, "PROMO", "x", null), Map.of(primero, new BigDecimal("10")))));
+        c = service.aplicarCupon("ana", "promo");
+        assertEquals("PROMO", c.cupon().codigo());
+        assertValor("10", c.items().get(0).descuento());
+        assertValor("40", c.items().get(0).subtotal());
+        assertValor("10", c.resumen().descuento());
+        assertValor("65", c.resumen().total());                                                        // 45 + 30 - 10
+        enVenta(outline, shadow);                                                                       // el peso 12 deja de venderse
+        service.aplicarCupon("ana", "promo");
+        verify(cupones).aplicar(eq(1L), eq("promo"), argThat(l -> l.size() == 1));
+        service.quitarCupon("ana");
+        verify(cupones).quitar(1L);
     }
 
     // RF-12 · RN-2 y RN-8: el extra se suma por cada peso

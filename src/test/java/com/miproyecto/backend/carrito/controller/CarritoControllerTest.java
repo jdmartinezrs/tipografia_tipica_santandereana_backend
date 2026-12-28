@@ -44,6 +44,8 @@ class CarritoControllerTest {
         return List.of(() -> get("/api/carrito"),
                 () -> post("/api/carrito/items").contentType("application/json").content("{\"tipografiaId\":1,\"licenciaId\":2,\"familia\":true}"),
                 () -> patch("/api/carrito/items/9").contentType("application/json").content("{\"licenciaId\":2}"),
+                () -> post("/api/carrito/cupon").contentType("application/json").content("{\"codigo\":\"PROMO\",\"descuento\":999}"),
+                () -> delete("/api/carrito/cupon"),
                 () -> delete("/api/carrito/items/9"));
     }
 
@@ -56,6 +58,7 @@ class CarritoControllerTest {
         verifyNoInteractions(service);
         for (var ruta : rutas()) mvc.perform(ruta.get().with(rol("CLIENTE"))).andExpect(status().isOk());
         verify(service).quitar("ana", 9L);
+        verify(service).aplicarCupon("ana", "PROMO");                                      // RF-19 RN-8
     }
 
     // RF-15 · RN-8

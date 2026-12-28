@@ -20,6 +20,10 @@ public class Compra {
     /** RF-16 · Id de la transacción en la pasarela. Nunca datos de la tarjeta. */
     @Column(name = "transaccion_id", length = 100) private String transaccionId;
     @Column(name = "fecha_pago") private OffsetDateTime fechaPago;
+    /** RF-19 RN-10 · El código y el descuento quedan aquí aunque el cupón cambie. */
+    @Column(name = "cupon_id") private Long cuponId;
+    @Column(name = "cupon_codigo", length = 30) private String cuponCodigo;
+    @Column(name = "descuento", nullable = false, precision = 12, scale = 2) private BigDecimal descuento = BigDecimal.ZERO;
     public enum Estado { PENDIENTE, PAGADA, FALLIDA, CANCELADA }
     public enum MetodoPago { TARJETA, PSE, NEQUI }
     public Compra() {}
@@ -43,4 +47,8 @@ public class Compra {
     public void setTransaccionId(String v) { transaccionId = v; }
     public OffsetDateTime getFechaPago() { return fechaPago; }
     public void setFechaPago(OffsetDateTime v) { fechaPago = v; }
+    public Long getCuponId() { return cuponId; }
+    public String getCuponCodigo() { return cuponCodigo; }
+    public BigDecimal getDescuento() { return descuento; }
+    public void setCupon(Long id, String codigo, BigDecimal descuento) { this.cuponId = id; this.cuponCodigo = codigo; this.descuento = descuento; }
 }
