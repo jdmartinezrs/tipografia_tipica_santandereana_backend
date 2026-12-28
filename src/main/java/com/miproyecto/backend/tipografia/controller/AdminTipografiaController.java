@@ -6,6 +6,7 @@ import com.miproyecto.backend.tipografia.dto.TipografiaAdminCreateResponse;
 import com.miproyecto.backend.tipografia.dto.TipografiaEstadoRequest;
 import com.miproyecto.backend.tipografia.dto.TipografiaEstadoResponse;
 import com.miproyecto.backend.tipografia.dto.TipografiaGratuitaRequest;
+import com.miproyecto.backend.tipografia.dto.TipografiaPreciosRequest;
 import com.miproyecto.backend.tipografia.dto.TipografiaAdminListadoResponse;
 import com.miproyecto.backend.tipografia.dto.TipografiaAdminDetalleResponse;
 import com.miproyecto.backend.tipografia.service.FontUploadService;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -64,6 +66,11 @@ public class AdminTipografiaController {
     @PatchMapping("/{id}/gratuita")
     public TipografiaAdminDetalleResponse cambiarGratuita(@PathVariable Long id, @Valid @RequestBody TipografiaGratuitaRequest request) {
         return tipografiaAdminService.cambiarGratuita(id, request);
+    }
+
+    @PutMapping("/{id}/precios")
+    public TipografiaAdminDetalleResponse cambiarPrecios(@PathVariable Long id, @Valid @RequestBody TipografiaPreciosRequest request) {
+        return tipografiaAdminService.cambiarPrecios(id, request);
     }
 
     @PostMapping(path = "/{tipografiaId}/variantes", consumes = "multipart/form-data")

@@ -9,6 +9,7 @@ import com.miproyecto.backend.tipografia.dto.TipografiaAdminCreateRequest;
 import com.miproyecto.backend.tipografia.dto.TipografiaAdminCreateResponse;
 import com.miproyecto.backend.tipografia.dto.TipografiaEstadoResponse;
 import com.miproyecto.backend.tipografia.dto.TipografiaGratuitaRequest;
+import com.miproyecto.backend.tipografia.dto.TipografiaPreciosRequest;
 import com.miproyecto.backend.tipografia.dto.TipografiaAdminListadoResponse;
 import com.miproyecto.backend.tipografia.dto.TipografiaAdminDetalleResponse;
 import com.miproyecto.backend.tipografia.model.FontFile;
@@ -124,6 +125,28 @@ public class TipografiaAdminService {
             if (request.precioFamilia() != null) tipografia.setPrecioFamilia(request.precioFamilia());
         }
         tipografia.setGratuita(request.gratuita());
+        tipografiaRepository.saveAndFlush(tipografia);
+        return detalle(id);
+    }
+
+    /** Precios de una fuente (docs/specs/precios-fuentes.md) · Todo o nada. */
+    public TipografiaAdminDetalleResponse cambiarPrecios(Long id, TipografiaPreciosRequest request) {
+        Tipografia tipografia = tipografiaRepository.findById(id)
+                .orElseThrow(() -> notFound("No existe una tipografía con id " + id));
+        if (tipografia.isGratuita()) throw conflict("Quita la marca de gratuita para cambiar los precios");
+        var pesos = varianteRepository.findAllByTipografia_TipografiaId(id).stream().collect(Collectors.toMap(v -> v.getVarianteId(), Function.identity()));
+        if (!request.pesos().stream().allMatch(p -> pesos.containsKey(p.id())))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Uno de los pesos ya no pertenece a esta fuente");
+        // RN-7 · Se mira cómo quedarían todos los pesos, no solo los que cambian.
+        Map<Long, java.math.BigDecimal> finales = new java.util.HashMap<>();
+        pesos.forEach((pesoId, v) -> { if (v.getPrecio() != null) finales.put(pesoId, v.getPrecio()); });
+        request.pesos().forEach(p -> finales.put(p.id(), p.precio()));
+        if (request.precioFamilia() != null && pesos.size() > 1
+                && finales.values().stream().anyMatch(precio -> precio.compareTo(request.precioFamilia()) > 0))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La familia completa no puede costar menos que uno de sus pesos");
+        request.pesos().forEach(p -> pesos.get(p.id()).setPrecio(p.precio()));
+        tipografia.setPrecioFamilia(request.precioFamilia());
+        tipografia.setFechaActualizacion(OffsetDateTime.now());
         tipografiaRepository.saveAndFlush(tipografia);
         return detalle(id);
     }

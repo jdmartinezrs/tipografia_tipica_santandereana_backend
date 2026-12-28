@@ -14,6 +14,7 @@ import com.miproyecto.backend.categoria.model.Categoria;
 import com.miproyecto.backend.categoria.repository.CategoriaRepository;
 import com.miproyecto.backend.tipografia.dto.TipografiaAdminCreateRequest;
 import com.miproyecto.backend.tipografia.dto.TipografiaGratuitaRequest;
+import com.miproyecto.backend.tipografia.dto.TipografiaPreciosRequest;
 import java.math.BigDecimal;
 import com.miproyecto.backend.tipografia.dto.TipografiaAdminListadoResponse;
 import com.miproyecto.backend.tipografia.model.FontFile;
@@ -109,6 +110,47 @@ class TipografiaAdminServiceTest {
         assertEquals(new BigDecimal("30"), priced.getPrecio());
         assertEquals(new BigDecimal("20"), unpriced.getPrecio());
         assertEquals(new BigDecimal("50"), font.getPrecioFamilia());
+    }
+
+    // Precios de una fuente RN-1 a RN-4
+    @Test void pricesChangeAllOrNothingAndOnlyForPaidFonts() {
+        Tipografia font = tipografia();
+        font.setArtista(artista);
+        font.setCategoria(categoria);
+        font.setPrecioFamilia(new BigDecimal("50"));
+        Variante regular = new Variante(), bold = new Variante();
+        org.springframework.test.util.ReflectionTestUtils.setField(regular, "varianteId", 11L);
+        org.springframework.test.util.ReflectionTestUtils.setField(bold, "varianteId", 12L);
+        regular.setPrecio(new BigDecimal("30"));
+        bold.setPrecio(new BigDecimal("40"));
+        when(tipografias.findById(3L)).thenReturn(Optional.of(font));
+        when(variantes.findAllByTipografia_TipografiaId(3L)).thenReturn(List.of(regular, bold));
+
+        var ajeno = new TipografiaPreciosRequest(List.of(precio(11L, "60"), precio(99L, "1")), null);
+        assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ResponseStatusException.class, () -> service.cambiarPrecios(3L, ajeno)).getStatusCode());
+        assertEquals(new BigDecimal("30"), regular.getPrecio());
+        assertEquals(new BigDecimal("50"), font.getPrecioFamilia());
+
+        // RN-7 · 40 es el precio guardado de Bold, que no viene en la petición
+        var familiaBarata = new TipografiaPreciosRequest(List.of(precio(11L, "20")), new BigDecimal("39"));
+        assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ResponseStatusException.class, () -> service.cambiarPrecios(3L, familiaBarata)).getStatusCode());
+        assertEquals(new BigDecimal("30"), regular.getPrecio());
+        service.cambiarPrecios(3L, new TipografiaPreciosRequest(List.of(), new BigDecimal("40")));
+        assertEquals(new BigDecimal("40"), font.getPrecioFamilia());
+
+        service.cambiarPrecios(3L, new TipografiaPreciosRequest(List.of(precio(11L, "60")), null));
+        assertEquals(new BigDecimal("60"), regular.getPrecio());
+        assertEquals(new BigDecimal("40"), bold.getPrecio());
+        assertEquals(null, font.getPrecioFamilia());
+
+        font.setGratuita(true);
+        assertEquals(HttpStatus.CONFLICT, assertThrows(ResponseStatusException.class,
+                () -> service.cambiarPrecios(3L, new TipografiaPreciosRequest(List.of(precio(11L, "5")), null))).getStatusCode());
+        assertEquals(new BigDecimal("60"), regular.getPrecio());
+    }
+
+    private static TipografiaPreciosRequest.Peso precio(Long id, String valor) {
+        return new TipografiaPreciosRequest.Peso(id, new BigDecimal(valor));
     }
 
     @Test void duplicateSlugReturnsConflict() {

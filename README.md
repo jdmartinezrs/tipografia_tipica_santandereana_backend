@@ -70,6 +70,7 @@ Cada requisito se desarrolla con su spec en `docs/specs/` (primero la spec, lueg
 | RF-10 · Perfil público del artista | En `develop` | [RF-10](docs/specs/RF-10-perfil-artista.md) |
 | RF-12 a RF-15 · Carrito de compras | En `develop` | [RF-12-15](docs/specs/RF-12-15-carrito.md) |
 | Fuentes gratuitas | En `develop` | [Fuentes gratuitas](docs/specs/fuentes-gratuitas.md) |
+| Cambio de precios de una fuente | En `develop` | [Precios](docs/specs/precios-fuentes.md) |
 | RF-16 · Pagos externos seguros | En `develop` | [RF-16](docs/specs/RF-16-pagos.md) |
 | RF-17 · Registro y estado de la compra | En `develop` | [RF-17](docs/specs/RF-17-estado-compra.md) · [auditoría](docs/auditorias/RF-17-estado-compra.md) |
 | RF-19 · Cupones y promociones | En `develop` | [RF-19](docs/specs/RF-19-cupones.md) |
@@ -308,6 +309,7 @@ Script: `cupones_postgresql.sql`. Sin él, la aplicación no arranca (`missing t
 | POST | `/api/admin/tipografias` | Crea `{nombre, descripcion, artistaId, categoriaId, precioFamilia, gratuita}` (201) |
 | PATCH | `/api/admin/tipografias/{id}/gratuita` | `{gratuita, precio, precioFamilia}`. Los precios solo se usan al quitar la marca |
 | PATCH | `/api/admin/tipografias/{id}/estado` | `{estado: PUBLICADA\|OCULTA}` |
+| PUT | `/api/admin/tipografias/{id}/precios` | `{pesos: [{id, precio}], precioFamilia}`. Solo los pesos que cambian; familia nula = no se vende completa. Spec: [precios](docs/specs/precios-fuentes.md) |
 | POST | `/api/admin/tipografias/{id}/variantes` | Multipart: `files` (uno o más), `precio` (no hace falta si es gratuita), `precios` opcional |
 | GET | `/api/admin/artistas` | Artistas para los formularios |
 | GET | `/api/admin/categorias` | Categorías para los formularios |
