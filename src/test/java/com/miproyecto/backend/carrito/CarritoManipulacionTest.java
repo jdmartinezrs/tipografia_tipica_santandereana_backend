@@ -65,6 +65,7 @@ class CarritoManipulacionTest {
     @Autowired MockMvc mvc;
     @MockitoBean UserDetailsService userDetailsService;
     @MockitoBean RefreshTokenRepository refreshTokenRepository;
+    @MockitoBean com.miproyecto.backend.cupon.service.CuponService cupones;
     @MockitoBean CarritoItemRepository items;
     @MockitoBean UsuarioRepository usuarios;
     @MockitoBean TipografiaRepository tipografias;

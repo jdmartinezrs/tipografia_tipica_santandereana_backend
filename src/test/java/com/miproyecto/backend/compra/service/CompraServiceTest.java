@@ -19,6 +19,7 @@ import com.miproyecto.backend.compra.model.DetalleCompra;
 import com.miproyecto.backend.compra.repository.*;
 import com.miproyecto.backend.compra.wompi.Transaccion;
 import com.miproyecto.backend.compra.wompi.WompiClient;
+import com.miproyecto.backend.cupon.service.CuponService;
 import com.miproyecto.backend.licencia.model.Licencia;
 import com.miproyecto.backend.licencia.repository.LicenciaRepository;
 import com.miproyecto.backend.peso.model.Peso;
@@ -44,8 +45,9 @@ class CompraServiceTest {
     private final TipografiaRepository tipografias = mock(TipografiaRepository.class);
     private final VarianteRepository variantes = mock(VarianteRepository.class);
     private final LicenciaRepository licencias = mock(LicenciaRepository.class);
+    private final CuponService cupones = mock(CuponService.class);
     private final WompiClient wompi = mock(WompiClient.class);
-    private final CompraService service = new CompraService(compras, detalles, eventos, carrito, items, usuarios, tipografias, variantes, licencias, wompi);
+    private final CompraService service = new CompraService(compras, detalles, eventos, carrito, items, usuarios, tipografias, variantes, licencias, wompi, cupones);
     private final Usuario ana = mock(Usuario.class);
     private final Tipografia londrina = fuente(1, "Londrina"), otra = fuente(2, "Otra");
     private final Variante shadow = mock(Variante.class), agregadoDespues = mock(Variante.class);
@@ -95,9 +97,9 @@ class CompraServiceTest {
         assertEquals(Arrays.asList(null, "Regular Cursiva"), r.items().stream().map(CompraResponse.Linea::peso).toList());
         DetalleCompra familia = guardados.get(0), peso = guardados.get(1);
         assertNull(familia.getVariante());
-        assertEquals(new BigDecimal("45.50"), familia.getRegaliaArtista());
-        assertEquals(new BigDecimal("17.89"), peso.getRegaliaArtista());                   // 17,885 redondeado
-        assertEquals(new BigDecimal("7.66"), peso.getRegaliaCasa());                       // la suma siempre da el subtotal
+        assertEquals(new BigDecimal("39.00"), familia.getRegaliaArtista());
+        assertEquals(new BigDecimal("15.33"), peso.getRegaliaArtista());                   // 60 % · 15,33
+        assertEquals(new BigDecimal("10.22"), peso.getRegaliaCasa());                       // la suma siempre da el subtotal
         verify(items, never()).deleteAll(any());
         var orden = inOrder(usuarios, carrito);
         orden.verify(usuarios).findForUpdateByUsername("ana");
@@ -125,6 +127,45 @@ class CompraServiceTest {
         assertHistorial("null>PENDIENTE TIENDA Compra creada", "PENDIENTE>PAGADA TIENDA Compra gratuita");
         verifyNoInteractions(wompi);
         verify(items).deleteAll(List.of(enCarrito.get(0)));
+    }
+
+    // RF-19 RN-7, RN-10 y RN-11
+    @Test void laCompraGuardaElCuponYReparteSobreLoCobrado() {
+        conCupon("20", "65", item(Tipo.FAMILIA, 1, "70", "15", null).conDescuento(new BigDecimal("20")));
+        CompraResponse r = iniciar("65");
+        DetalleCompra d = guardados.get(0);
+        assertEquals("PROMO", r.cupon());
+        assertEquals(new BigDecimal("20"), r.descuento());
+        assertEquals(new BigDecimal("85"), r.items().get(0).subtotal());                    // antes del cupón
+        assertEquals(new BigDecimal("65"), d.getSubtotal());
+        assertEquals(new BigDecimal("39.00"), d.getRegaliaArtista());
+        assertEquals(new BigDecimal("26.00"), d.getRegaliaCasa());
+        verify(wompi).urlPago(any(), eq(new BigDecimal("65")), any());
+        var orden = inOrder(cupones, carrito);
+        orden.verify(cupones).bloquear(1L);
+        orden.verify(carrito).ver("ana");
+        verify(cupones, never()).usado(any(), any());
+        service.aplicar(new Transaccion("t-1", "APPROVED", compra.getReferenciaPago(), 6500L, "COP", "PSE"), Origen.WEBHOOK);
+        verify(cupones).usado(1L, 7L);
+    }
+
+    // RF-19 RN-12
+    @Test void unCuponQueCubreTodoNoPasaPorLaPasarela() {
+        conCupon("65", "0", item(Tipo.FAMILIA, 1, "50", "15", null).conDescuento(new BigDecimal("65")));
+        assertEquals(Estado.PAGADA, iniciar("0").estado());
+        assertHistorial("null>PENDIENTE", "PENDIENTE>PAGADA TIENDA Cubierta por el cupón");
+        verify(cupones).usado(1L, 7L);
+        verifyNoInteractions(wompi);
+    }
+
+    // RF-19 RN-5
+    @Test void unCuponConAvisoNoSeRegistra() {
+        BigDecimal cero = BigDecimal.ZERO;
+        when(carrito.ver("ana")).thenReturn(new CarritoResponse(List.of(item(Tipo.FAMILIA, 1, "50", "15", null)), List.of(),
+                new CarritoResponse.Resumen(1, cero, cero, cero, cero, new BigDecimal("65")), List.of(),
+                new CarritoResponse.CuponAplicado(7L, "PROMO", "x", "Este cupón ya venció.")));
+        assertNull(iniciar("65").cupon());
+        assertNull(compra.getCuponId());
     }
 
     // RN-11
@@ -261,13 +302,20 @@ class CompraServiceTest {
     private void conCarrito(String total, CarritoResponse.Item... lineas) {
         BigDecimal cero = BigDecimal.ZERO;
         when(carrito.ver("ana")).thenReturn(new CarritoResponse(List.of(lineas), List.of(),
-                new CarritoResponse.Resumen(lineas.length, cero, cero, cero, new BigDecimal(total)), List.of()));
+                new CarritoResponse.Resumen(lineas.length, cero, cero, cero, cero, new BigDecimal(total)), List.of(), null));
+    }
+
+    private void conCupon(String descuento, String total, CarritoResponse.Item... lineas) {
+        BigDecimal cero = BigDecimal.ZERO;
+        when(carrito.ver("ana")).thenReturn(new CarritoResponse(List.of(lineas), List.of(),
+                new CarritoResponse.Resumen(lineas.length, cero, cero, cero, new BigDecimal(descuento), new BigDecimal(total)), List.of(),
+                new CarritoResponse.CuponAplicado(7L, "PROMO", "x", null)));
     }
 
     private static CarritoResponse.Item item(Tipo tipo, long fuente, String base, String extra, String aviso) {
         BigDecimal b = new BigDecimal(base), e = new BigDecimal(extra);
         return new CarritoResponse.Item(1L, tipo, fuente, "x", "x", "x", List.of(new CarritoResponse.Peso(11L, "Regular", (short) 400, "NORMAL", null)),
-                List.of(), 2L, b, null, 0, e, b.add(e), aviso);
+                List.of(), 2L, b, null, 0, e, b.add(e), BigDecimal.ZERO, aviso);
     }
 
     private static void assertError(int status, org.junit.jupiter.api.function.Executable accion) {

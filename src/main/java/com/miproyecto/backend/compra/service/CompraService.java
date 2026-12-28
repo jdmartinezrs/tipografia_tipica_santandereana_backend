@@ -16,6 +16,7 @@ import com.miproyecto.backend.compra.repository.CompraRepository;
 import com.miproyecto.backend.compra.repository.DetalleCompraRepository;
 import com.miproyecto.backend.compra.wompi.Transaccion;
 import com.miproyecto.backend.compra.wompi.WompiClient;
+import com.miproyecto.backend.cupon.service.CuponService;
 import com.miproyecto.backend.licencia.repository.LicenciaRepository;
 import com.miproyecto.backend.tipografia.repository.TipografiaRepository;
 import com.miproyecto.backend.tipografia.repository.VarianteRepository;
@@ -56,15 +57,18 @@ public class CompraService {
     private final VarianteRepository variantes;
     private final LicenciaRepository licencias;
     private final WompiClient wompi;
+    private final CuponService cupones;
 
     public CompraService(CompraRepository compras, DetalleCompraRepository detalles, CompraEventoRepository eventos,
-            CarritoService carrito, CarritoItemRepository items, UsuarioRepository usuarios, TipografiaRepository tipografias, VarianteRepository variantes, LicenciaRepository licencias, WompiClient wompi) {
+            CarritoService carrito, CarritoItemRepository items, UsuarioRepository usuarios, TipografiaRepository tipografias,
+            VarianteRepository variantes, LicenciaRepository licencias, WompiClient wompi, CuponService cupones) {
         this.compras = compras; this.detalles = detalles; this.eventos = eventos; this.carrito = carrito; this.items = items; this.usuarios = usuarios;
-        this.tipografias = tipografias; this.variantes = variantes; this.licencias = licencias; this.wompi = wompi;
+        this.tipografias = tipografias; this.variantes = variantes; this.licencias = licencias; this.wompi = wompi; this.cupones = cupones;
     }
 
     public CompraResponse crear(String username, BigDecimal totalMostrado) {
         Usuario usuario = usuarios.findForUpdateByUsername(username).orElseThrow(() -> error(HttpStatus.UNAUTHORIZED, "Autenticación requerida"));
+        cupones.bloquear(usuario.getUsuarioId());                                                                     // RF-19 RN-7
         CarritoResponse c = carrito.ver(username);
         if (c.items().isEmpty()) throw error(HttpStatus.BAD_REQUEST, "Tu carrito está vacío");
         if (c.items().stream().anyMatch(i -> i.aviso() != null))
@@ -81,6 +85,7 @@ public class CompraService {
         Compra compra = new Compra();
         compra.setUsuario(usuario);
         compra.setTotal(total);
+        if (c.cupon() != null && c.cupon().aviso() == null) compra.setCupon(c.cupon().id(), c.cupon().codigo(), c.resumen().descuento());
         compra.setReferenciaPago("TTS-" + UUID.randomUUID());
         boolean gratis = total.signum() == 0;                                                                         // RN-12
         String url = gratis ? null : wompi.urlPago(compra.getReferenciaPago(), total, Instant.now().plus(VIGENCIA));
@@ -89,8 +94,8 @@ public class CompraService {
         List<DetalleCompra> lineas = detalles.saveAll(c.items().stream().map(i -> detalle(compra, i)).toList());
         if (gratis) {
             compra.setFechaPago(OffsetDateTime.now());
-            cambiar(compra, Estado.PAGADA, "Compra gratuita", Origen.TIENDA);
-            quitarDelCarrito(usuario, lineas);
+            cambiar(compra, Estado.PAGADA, compra.getCuponId() == null ? "Compra gratuita" : "Cubierta por el cupón", Origen.TIENDA);
+            quitarDelCarrito(usuario, compra, lineas);
         }
         return respuesta(compra, lineas, url);
     }
@@ -125,7 +130,7 @@ public class CompraService {
         if (nuevo != null) { registrar(compra, t, nuevo); motivo = null; }
         if (nuevo == Estado.PAGADA) {
             compra.setFechaPago(OffsetDateTime.now());
-            quitarDelCarrito(usuario, detalles.findAllByCompra_CompraIdOrderByDetalleIdAsc(compra.getCompraId()));
+            quitarDelCarrito(usuario, compra, detalles.findAllByCompra_CompraIdOrderByDetalleIdAsc(compra.getCompraId()));
         }
         eventos.save(new CompraEvento(compra, anterior, origen, t.id(), t.status(), motivo));                         // RF-17 RN-2 y RN-3
     }
@@ -199,14 +204,16 @@ public class CompraService {
         d.setLicencia(licencias.getReferenceById(i.licenciaId()));
         d.setPrecioBase(i.precioBase());
         d.setPrecioLicencia(i.precioLicencia());
-        d.setSubtotal(i.subtotal());
-        d.setRegaliaArtista(i.subtotal().multiply(d.getPorcentajeArtista()).movePointLeft(2).setScale(2, RoundingMode.HALF_UP));
-        d.setRegaliaCasa(i.subtotal().subtract(d.getRegaliaArtista()));
+        d.setDescuento(i.descuento());
+        d.setSubtotal(i.subtotal().subtract(i.descuento()));
+        d.setRegaliaArtista(d.getSubtotal().multiply(d.getPorcentajeArtista()).movePointLeft(2).setScale(2, RoundingMode.HALF_UP));
+        d.setRegaliaCasa(d.getSubtotal().subtract(d.getRegaliaArtista()));
         return d;
     }
 
     /** RN-10 · Solo lo comprado: lo que se agregó mientras se pagaba se conserva. */
-    private void quitarDelCarrito(Usuario usuario, List<DetalleCompra> comprado) {
+    private void quitarDelCarrito(Usuario usuario, Compra compra, List<DetalleCompra> comprado) {
+        cupones.usado(usuario.getUsuarioId(), compra.getCuponId());                                                   // RF-19 RN-10
         items.deleteAll(items.findAllByUsuario_UsuarioIdOrderByItemIdAsc(usuario.getUsuarioId()).stream()
                 .filter(i -> comprado.stream().anyMatch(d -> d.isEsFamilia() == i.esFamilia() && (i.esFamilia()
                         ? d.getTipografia().getTipografiaId().equals(i.getTipografia().getTipografiaId())
@@ -217,7 +224,8 @@ public class CompraService {
         return new CompraResponse(c.getCompraId(), c.getReferenciaPago(), c.getEstado(), c.getTotal(), c.getMetodoPago(), c.getFecha(),
                 lineas.stream().map(d -> new CompraResponse.Linea(d.getTipografia().getNombre(),
                         d.isEsFamilia() ? null : d.getVariante().getPeso().getNombre() + (d.getVariante().getEstilo().name().equals("ITALICA") ? " Cursiva" : ""),
-                        d.getLicencia().getTipo().name(), d.getSubtotal())).toList(), url);
+                        d.getLicencia().getTipo().name(), d.getSubtotal().add(d.getDescuento()))).toList(),
+                c.getCuponCodigo(), c.getDescuento(), url);
     }
 
     private static ResponseStatusException error(HttpStatus status, String mensaje) { return new ResponseStatusException(status, mensaje); }

@@ -109,6 +109,6 @@ class PagoServiceTest {
     }
 
     private static CompraResponse compra(Compra.Estado estado) {
-        return new CompraResponse(5L, "TTS-1", estado, BigDecimal.TEN, null, null, List.of(), null);
+        return new CompraResponse(5L, "TTS-1", estado, BigDecimal.TEN, null, null, List.of(), null, BigDecimal.ZERO, null);
     }
 }

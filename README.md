@@ -72,6 +72,7 @@ Cada requisito se desarrolla con su spec en `docs/specs/` (primero la spec, lueg
 | Fuentes gratuitas | En `develop` | [Fuentes gratuitas](docs/specs/fuentes-gratuitas.md) |
 | RF-16 · Pagos externos seguros | En `develop` | [RF-16](docs/specs/RF-16-pagos.md) |
 | RF-17 · Registro y estado de la compra | En `develop` | [RF-17](docs/specs/RF-17-estado-compra.md) · [auditoría](docs/auditorias/RF-17-estado-compra.md) |
+| RF-19 · Cupones y promociones | En `feature/backCuponesRF19` | [RF-19](docs/specs/RF-19-cupones.md) |
 | RNF-01 · Tratamiento de datos personales | En `develop` | [RNF-01](docs/specs/RNF-01-tratamiento-datos.md) |
 | Registro, usuarios y administración de tipografías | En `develop` (anteriores a las specs) | — |
 
@@ -277,6 +278,24 @@ Para ver la historia de una compra: `SELECT * FROM compra_evento WHERE compra_id
 
 Script: `compra_evento_postgresql.sql`. Sin él, la aplicación no arranca (`missing table [compra_evento]`).
 
+### RF-19 · Cupones y promociones
+
+- Un cupón descuenta un porcentaje o un valor fijo, sobre todo el carrito o sobre fuentes elegidas. Se aplica a fuente y licencia, uno por carrito.
+- **Validación:** vigencia (hora de Colombia), usos en total y por cliente, y productos. Se repite en cada cálculo del carrito y al crear la compra; si dejó de servir, el carrito lo avisa y no descuenta.
+- **Último uso:** el cupón se bloquea al crear la compra, así que dos clientes no pueden tomarlo a la vez. Tras 10 códigos no válidos en 15 minutos se responde 429.
+- **Reparto:** 60 % artista y 40 % casa, sobre lo cobrado. Las ventas anteriores conservan su porcentaje.
+
+| Método | Ruta | Acceso | Descripción |
+|---|---|---|---|
+| POST | `/api/carrito/cupon` | `CLIENTE` | `{codigo}`; devuelve el carrito recalculado |
+| DELETE | `/api/carrito/cupon` | `CLIENTE` | Quita el cupón |
+| GET | `/api/admin/cupones?q=&page=0&size=10` | `ADMIN` | Listado con usos y situación |
+| POST | `/api/admin/cupones` | `ADMIN` | `{codigo, tipo, valor, inicio, fin, limiteTotal, limitePorCliente, tipografiaIds}` (201) |
+| PUT | `/api/admin/cupones/{id}` | `ADMIN` | Igual; el código no se puede cambiar |
+| PATCH | `/api/admin/cupones/{id}/estado` | `ADMIN` | `{activo}` |
+
+Script: `cupones_postgresql.sql`. Sin él, la aplicación no arranca (`missing table [carrito_cupon]`).
+
 ### Administración de tipografías
 
 - Crear tipografías, listarlas con búsqueda (las recién agregadas primero, igual que en el catálogo), ver su detalle y publicarlas u ocultarlas.
@@ -320,6 +339,7 @@ Como Hibernate solo valida el esquema, cada requisito que cambia tablas trae un 
 | 11 | `fuentes_gratuitas_postgresql.sql` | Fuentes gratuitas |
 | 12 | `pagos_postgresql.sql` | RF-16 |
 | 13 | `compra_evento_postgresql.sql` | RF-17 |
+| 14 | `cupones_postgresql.sql` | RF-19 |
 
 ```powershell
 psql -U juan_admin -d tipografia_tipica_santander -f src/main/resources/db/carrito_postgresql.sql
@@ -341,6 +361,7 @@ com.miproyecto.backend
 ├── categoria/     categorías de tipografías
 ├── ciudad/ departamento/ pais/   ubicación local (RF-04)
 ├── compra/        compras, pago con Wompi y webhook (RF-16)
+├── cupon/         cupones de descuento (RF-19)
 ├── descarga/ licencia/   entidades (descargas pendiente de casos de uso)
 ├── config/        seguridad, CORS, caché, errores y propiedades de Supabase
 ├── notificacion/  envío de correos con plantillas de la marca (RF-03, RF-04)

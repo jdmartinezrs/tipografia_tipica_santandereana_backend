@@ -18,8 +18,10 @@ public class DetalleCompra {
     @ManyToOne(fetch = FetchType.LAZY, optional = false) @JoinColumn(name = "licencia_id", nullable = false) private Licencia licencia;
     @Column(name = "precio_base", nullable = false, precision = 12, scale = 2) private BigDecimal precioBase;
     @Column(name = "precio_licencia", nullable = false, precision = 12, scale = 2) private BigDecimal precioLicencia = BigDecimal.ZERO;
+    /** RF-19 · Parte del cupón; {@code subtotal} es lo que se cobra, ya descontado. */
+    @Column(name = "descuento", nullable = false, precision = 12, scale = 2) private BigDecimal descuento = BigDecimal.ZERO;
     @Column(name = "subtotal", nullable = false, precision = 12, scale = 2) private BigDecimal subtotal;
-    @Column(name = "porcentaje_artista", nullable = false, precision = 5, scale = 2) private BigDecimal porcentajeArtista = new BigDecimal("70.00");
+    @Column(name = "porcentaje_artista", nullable = false, precision = 5, scale = 2) private BigDecimal porcentajeArtista = new BigDecimal("60.00");
     @Column(name = "regalia_artista", nullable = false, precision = 12, scale = 2) private BigDecimal regaliaArtista;
     @Column(name = "regalia_casa", nullable = false, precision = 12, scale = 2) private BigDecimal regaliaCasa;
     public DetalleCompra() {}
@@ -39,6 +41,8 @@ public class DetalleCompra {
     public void setPrecioBase(BigDecimal v) { precioBase = v; }
     public BigDecimal getPrecioLicencia() { return precioLicencia; }
     public void setPrecioLicencia(BigDecimal v) { precioLicencia = v; }
+    public BigDecimal getDescuento() { return descuento; }
+    public void setDescuento(BigDecimal v) { descuento = v; }
     public BigDecimal getSubtotal() { return subtotal; }
     public void setSubtotal(BigDecimal v) { subtotal = v; }
     public BigDecimal getPorcentajeArtista() { return porcentajeArtista; }

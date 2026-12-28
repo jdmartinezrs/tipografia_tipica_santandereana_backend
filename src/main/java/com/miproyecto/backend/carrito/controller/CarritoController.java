@@ -4,6 +4,7 @@ import com.miproyecto.backend.carrito.dto.CarritoItemRequest;
 import com.miproyecto.backend.carrito.dto.CarritoLicenciaRequest;
 import com.miproyecto.backend.carrito.dto.CarritoResponse;
 import com.miproyecto.backend.carrito.service.CarritoService;
+import com.miproyecto.backend.cupon.dto.CuponDtos;
 import jakarta.validation.Valid;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
@@ -25,6 +26,12 @@ public class CarritoController {
     public CarritoResponse cambiarLicencia(Authentication a, @PathVariable Long id, @Valid @RequestBody CarritoLicenciaRequest r) {
         return service.cambiarLicencia(a.getName(), id, r.licenciaId());
     }
+
+    @PostMapping("/cupon")
+    public CarritoResponse aplicarCupon(Authentication a, @Valid @RequestBody CuponDtos.Aplicar r) { return service.aplicarCupon(a.getName(), r.codigo()); }
+
+    @DeleteMapping("/cupon")
+    public CarritoResponse quitarCupon(Authentication a) { return service.quitarCupon(a.getName()); }
 
     @DeleteMapping("/items/{id}")
     public CarritoResponse quitar(Authentication a, @PathVariable Long id) { return service.quitar(a.getName(), id); }

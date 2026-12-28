@@ -44,10 +44,11 @@ class CompraAtomicidadTest {
         when(usuarios.findForUpdateByUsername("ana")).thenReturn(Optional.of(mock(Usuario.class)));
         BigDecimal veinte = new BigDecimal("20");
         when(carrito.ver("ana")).thenReturn(new CarritoResponse(List.of(new CarritoResponse.Item(1L, CarritoResponse.Tipo.FAMILIA, 1L, "x", "x", "x",
-                List.of(), List.of(), 1L, veinte, null, 0, BigDecimal.ZERO, veinte, null)), List.of(),
-                new CarritoResponse.Resumen(1, veinte, BigDecimal.ZERO, BigDecimal.ZERO, veinte), List.of()));
+                List.of(), List.of(), 1L, veinte, null, 0, BigDecimal.ZERO, veinte, BigDecimal.ZERO, null)), List.of(),
+                new CarritoResponse.Resumen(1, veinte, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, veinte), List.of(), null));
         ProxyFactory f = new ProxyFactory(new CompraService(compras, detalles, eventos, carrito, items, usuarios,
-                mock(TipografiaRepository.class), mock(VarianteRepository.class), mock(LicenciaRepository.class), mock(WompiClient.class)));
+                mock(TipografiaRepository.class), mock(VarianteRepository.class), mock(LicenciaRepository.class), mock(WompiClient.class),
+                mock(com.miproyecto.backend.cupon.service.CuponService.class)));
         f.setProxyTargetClass(true);
         f.addAdvice(new TransactionInterceptor(transacciones, new AnnotationTransactionAttributeSource()));
         service = (CompraService) f.getProxy();
