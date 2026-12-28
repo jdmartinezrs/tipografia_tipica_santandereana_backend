@@ -1,6 +1,6 @@
 # RF-19 · Aplicación de cupones y promociones
 
-**Estado:** en desarrollo · Cambia el cálculo de [RF-15](RF-12-15-carrito.md) y [RF-16](RF-16-pagos.md).
+**Estado:** en `develop` · Cambia el cálculo de [RF-15](RF-12-15-carrito.md) y [RF-16](RF-16-pagos.md).
 
 ## Requisito
 
